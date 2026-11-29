@@ -171,7 +171,12 @@ export default function App() {
 
   // Fetch recommendations and location coverage stats
   const fetchRecommendations = useCallback((overrideParams, shouldScroll = false) => {
-    const currentParams = overrideParams || params;
+    const rawParams = overrideParams || params;
+    const numericBudget = rawParams.budget === '' || Number(rawParams.budget) < 50 ? 50 : Number(rawParams.budget);
+    const currentParams = numericBudget !== rawParams.budget ? { ...rawParams, budget: numericBudget } : rawParams;
+    if (!overrideParams && numericBudget !== params.budget) {
+      setParams(prev => ({ ...prev, budget: numericBudget }));
+    }
     setLoading(true);
 
     fetch(apiUrl('/api/recommendations'), {
@@ -362,7 +367,7 @@ export default function App() {
     trackEvent('LOCATION_SET', displayName, `User explored ${city} from unserved notice`);
   };
 
-  const effectiveBudget = params.budget * (params.isPerPersonBudget ? params.people : 1);
+  const effectiveBudget = (Number(params.budget) || 0) * (params.isPerPersonBudget ? params.people : 1);
 
   // If user navigated to Admin view, render full-screen Admin Portal
   if (currentView === 'ADMIN') {

@@ -32,6 +32,10 @@ import {
 } from 'lucide-react';
 import { apiUrl } from '../config/api.js';
 import MenuScannerModal from './MenuScannerModal.jsx';
+import {
+  validateRestaurantForm,
+  validateDishForm
+} from '../utils/numberInput.js';
 
 const PRESET_HUBS = [
   // Visakhapatnam (Vizag) Hubs
@@ -115,6 +119,8 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
   });
 
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const [restaurantFormError, setRestaurantFormError] = useState('');
+  const [dishFormError, setDishFormError] = useState('');
 
   // Verify auth on mount
   useEffect(() => {
@@ -143,7 +149,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
   }, [token]);
 
   // Fetch data
-  const fetchData = useCallback(() => {
+  const fetchData = useCallback((preferredRestaurantId = null) => {
     if (!token) return;
     setLoadingData(true);
 
@@ -154,11 +160,16 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
       .then(data => {
         if (Array.isArray(data)) {
           setRestaurants(data);
-          if (!selectedRestaurant && data.length > 0) {
+          const targetId = preferredRestaurantId ?? selectedRestaurant?.id;
+          if (targetId) {
+            const updated = data.find(r => r.id === targetId);
+            if (updated) {
+              setSelectedRestaurant(updated);
+              return;
+            }
+          }
+          if (data.length > 0) {
             setSelectedRestaurant(data[0]);
-          } else if (selectedRestaurant) {
-            const updated = data.find(r => r.id === selectedRestaurant.id);
-            if (updated) setSelectedRestaurant(updated);
           }
         }
       })
@@ -231,6 +242,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
   // Restaurant CRUD Handlers
   const handleOpenAddRestaurant = () => {
     setEditingRestaurantId(null);
+    setRestaurantFormError('');
     setRestaurantForm({
       name: '',
       cuisine: 'Biryani, North Indian, Chinese',
@@ -253,15 +265,16 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
 
   const handleOpenEditRestaurant = (r) => {
     setEditingRestaurantId(r.id);
+    setRestaurantFormError('');
     setRestaurantForm({
       name: r.name || '',
       cuisine: r.cuisine || '',
       address: r.address || '',
       area: r.area || 'KPHB Colony',
-      latitude: r.latitude || 17.4933,
-      longitude: r.longitude || 78.3914,
-      rating: r.rating || 4.0,
-      reviewCount: r.reviewCount || 100,
+      latitude: r.latitude ?? 17.4933,
+      longitude: r.longitude ?? 78.3914,
+      rating: r.rating ?? 4.0,
+      reviewCount: r.reviewCount ?? 100,
       priceRange: r.priceRange || '₹₹',
       isTrending: !!r.isTrending,
       isHiddenGem: !!r.isHiddenGem,
@@ -275,6 +288,13 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
 
   const handleSaveRestaurant = async (e) => {
     e.preventDefault();
+    setRestaurantFormError('');
+    const validation = validateRestaurantForm(restaurantForm);
+    if (!validation.valid) {
+      setRestaurantFormError(validation.error);
+      return;
+    }
+
     const endpoint = editingRestaurantId 
       ? apiUrl(`/api/admin/restaurants/${editingRestaurantId}`)
       : apiUrl('/api/admin/restaurants');
@@ -287,7 +307,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
           'Content-Type': 'application/json',
           'X-Admin-Token': token
         },
-        body: JSON.stringify(restaurantForm)
+        body: JSON.stringify(validation.payload)
       });
 
       if (res.ok) {
@@ -296,10 +316,10 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
         fetchAnalytics();
         if (onDataChanged) onDataChanged();
       } else {
-        alert("Failed to save restaurant.");
+        setRestaurantFormError("Failed to save restaurant.");
       }
     } catch (err) {
-      alert("Error: " + err.message);
+      setRestaurantFormError("Error: " + err.message);
     }
   };
 
@@ -331,6 +351,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
   const handleOpenAddDish = (r) => {
     if (r) setSelectedRestaurant(r);
     setEditingDishId(null);
+    setDishFormError('');
     setDishForm({
       name: '',
       description: 'Cooked with fresh ingredients and secret spices.',
@@ -349,14 +370,15 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
 
   const handleOpenEditDish = (d) => {
     setEditingDishId(d.id);
+    setDishFormError('');
     setDishForm({
       name: d.name || '',
       description: d.description || '',
-      price: d.price || 100,
+      price: d.price ?? 100,
       foodType: d.foodType || 'NON_VEG',
       category: d.category || 'MAIN',
       spiceLevel: d.spiceLevel || 'MEDIUM',
-      servingCapacity: d.servingCapacity || 1.0,
+      servingCapacity: d.servingCapacity ?? 1.0,
       isPopular: !!d.isPopular,
       isSignature: !!d.isSignature,
       tags: d.tags || '',
@@ -368,6 +390,13 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
   const handleSaveDish = async (e) => {
     e.preventDefault();
     if (!selectedRestaurant) return;
+    setDishFormError('');
+
+    const validation = validateDishForm(dishForm);
+    if (!validation.valid) {
+      setDishFormError(validation.error);
+      return;
+    }
 
     const endpoint = editingDishId
       ? apiUrl(`/api/admin/menu-items/${editingDishId}`)
@@ -381,7 +410,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
           'Content-Type': 'application/json',
           'X-Admin-Token': token
         },
-        body: JSON.stringify(dishForm)
+        body: JSON.stringify(validation.payload)
       });
 
       if (res.ok) {
@@ -390,10 +419,10 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
         fetchAnalytics();
         if (onDataChanged) onDataChanged();
       } else {
-        alert("Failed to save menu item.");
+        setDishFormError("Failed to save menu item.");
       }
     } catch (err) {
-      alert("Error: " + err.message);
+      setDishFormError("Error: " + err.message);
     }
   };
 
@@ -1036,7 +1065,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
               </button>
             </div>
 
-            <form onSubmit={handleSaveRestaurant} className="admin-form-grid">
+            <form onSubmit={handleSaveRestaurant} noValidate className="admin-form-grid">
               <div className="form-group full-width">
                 <label>Restaurant Name *</label>
                 <input 
@@ -1100,36 +1129,46 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
               </div>
 
               <div className="form-group">
-                <label>Latitude (GPS)</label>
+                <label htmlFor="rest-lat-input">Latitude (GPS)</label>
                 <input 
+                  id="rest-lat-input"
                   type="number" 
                   step="0.0001" 
+                  min="-90"
+                  max="90"
+                  required
                   value={restaurantForm.latitude} 
-                  onChange={e => setRestaurantForm({ ...restaurantForm, latitude: parseFloat(e.target.value) || 0 })}
+                  onChange={e => setRestaurantForm({ ...restaurantForm, latitude: e.target.value })}
                   className="admin-input"
                 />
               </div>
 
               <div className="form-group">
-                <label>Longitude (GPS)</label>
+                <label htmlFor="rest-lng-input">Longitude (GPS)</label>
                 <input 
+                  id="rest-lng-input"
                   type="number" 
                   step="0.0001" 
+                  min="-180"
+                  max="180"
+                  required
                   value={restaurantForm.longitude} 
-                  onChange={e => setRestaurantForm({ ...restaurantForm, longitude: parseFloat(e.target.value) || 0 })}
+                  onChange={e => setRestaurantForm({ ...restaurantForm, longitude: e.target.value })}
                   className="admin-input"
                 />
               </div>
 
               <div className="form-group">
-                <label>Rating (1.0 - 5.0)</label>
+                <label htmlFor="rest-rating-input">Rating (1.0 - 5.0)</label>
                 <input 
+                  id="rest-rating-input"
                   type="number" 
                   step="0.1" 
                   min="1.0" 
                   max="5.0" 
+                  required
                   value={restaurantForm.rating} 
-                  onChange={e => setRestaurantForm({ ...restaurantForm, rating: parseFloat(e.target.value) || 4.0 })}
+                  onChange={e => setRestaurantForm({ ...restaurantForm, rating: e.target.value })}
                   className="admin-input"
                 />
               </div>
@@ -1211,6 +1250,13 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
                 </label>
               </div>
 
+              {restaurantFormError && (
+                <div className="admin-error-banner full-width" role="alert">
+                  <AlertCircle size={16} />
+                  <span>{restaurantFormError}</span>
+                </div>
+              )}
+
               <div className="submodal-actions full-width">
                 <button type="button" className="btn-secondary" onClick={() => setShowRestaurantForm(false)}>
                   Cancel
@@ -1236,10 +1282,11 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
               </button>
             </div>
 
-            <form onSubmit={handleSaveDish} className="admin-form-grid">
+            <form onSubmit={handleSaveDish} noValidate className="admin-form-grid">
               <div className="form-group full-width">
-                <label>Dish Name *</label>
+                <label htmlFor="dish-name-input">Dish Name *</label>
                 <input 
+                  id="dish-name-input"
                   type="text" 
                   required 
                   value={dishForm.name} 
@@ -1250,14 +1297,15 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
               </div>
 
               <div className="form-group">
-                <label>Price (₹) *</label>
+                <label htmlFor="dish-price-input">Price (₹) *</label>
                 <input 
+                  id="dish-price-input"
                   type="number" 
                   required 
                   min="1" 
-                  step="5" 
+                  step="any" 
                   value={dishForm.price} 
-                  onChange={e => setDishForm({ ...dishForm, price: parseFloat(e.target.value) || 0 })}
+                  onChange={e => setDishForm({ ...dishForm, price: e.target.value })}
                   className="admin-input"
                 />
               </div>
@@ -1306,14 +1354,16 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
               </div>
 
               <div className="form-group">
-                <label>Serving Capacity (People)</label>
+                <label htmlFor="dish-serving-input">Serving Capacity (People)</label>
                 <input 
+                  id="dish-serving-input"
                   type="number" 
                   step="0.1" 
                   min="0.1" 
                   max="10.0" 
+                  required
                   value={dishForm.servingCapacity} 
-                  onChange={e => setDishForm({ ...dishForm, servingCapacity: parseFloat(e.target.value) || 1.0 })}
+                  onChange={e => setDishForm({ ...dishForm, servingCapacity: e.target.value })}
                   className="admin-input"
                 />
                 <small className="input-hint">E.g., 1.5 for heavy Biryani/Mandi, 1.0 for Shawarma, 0.6 for Starter</small>
@@ -1361,6 +1411,13 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
                 </label>
               </div>
 
+              {dishFormError && (
+                <div className="admin-error-banner full-width" role="alert">
+                  <AlertCircle size={16} />
+                  <span>{dishFormError}</span>
+                </div>
+              )}
+
               <div className="submodal-actions full-width">
                 <button type="button" className="btn-secondary" onClick={() => setShowDishForm(false)}>
                   Cancel
@@ -1382,12 +1439,9 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
           selectedRestaurantId={selectedRestaurant?.id}
           onClose={() => setShowScannerModal(false)}
           onMenuImported={(targetRestId) => {
-            fetchDashboardData();
+            fetchData(targetRestId);
+            fetchAnalytics();
             if (onDataChanged) onDataChanged();
-            if (targetRestId) {
-              const match = restaurants.find(r => r.id === targetRestId);
-              if (match) setSelectedRestaurant(match);
-            }
           }}
         />
       )}

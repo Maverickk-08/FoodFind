@@ -17,6 +17,7 @@ import {
   Key
 } from 'lucide-react';
 import { apiUrl } from '../config/api.js';
+import { parseNumericValue } from '../utils/numberInput.js';
 
 export default function MenuScannerModal({ 
   restaurants = [], 
@@ -61,7 +62,10 @@ export default function MenuScannerModal({
 
   const adminToken = localStorage.getItem('foodfind_admin_token') || 'foodfind-secret-token-2026';
 
-  // Save Gemini Key to LocalStorage
+  const normalizeExtractedItems = (items) => (items || []).map(item => ({
+    ...item,
+    foodType: item.foodType === 'EGG' ? 'EGGETARIAN' : (item.foodType || 'NON_VEG')
+  }));
   const handleSaveApiKey = (key) => {
     setGeminiApiKey(key);
     localStorage.setItem('foodfind_gemini_key', key.trim());
@@ -120,7 +124,7 @@ For every item, determine:
 - "name": The clean dish title (e.g. "Chicken Dum Biryani", "Paneer 65")
 - "description": A brief description or ingredients if mentioned, otherwise a short appetizing summary.
 - "price": The exact numerical price in INR (e.g. 260). If multiple sizes exist (Half/Full), extract as separate items or pick the standard/full price.
-- "foodType": STRICTLY one of "VEG", "NON_VEG", or "EGG". (Check for green/red symbols or words like chicken, mutton, fish, prawn, paneer, egg).
+- "foodType": STRICTLY one of "VEG", "NON_VEG", or "EGGETARIAN". (Check for green/red symbols or words like chicken, mutton, fish, prawn, paneer, egg).
 - "category": STRICTLY one of "STARTER", "MAIN", "QUICK_BITE", "DESSERT", "BEVERAGE", or "COMBO_PACK".
 - "servingCapacity": Estimated number of people this single portion serves (e.g. 1.5 for biryanis/curries, 1.0 for starters/rolls, 0.5 for desserts, 0.25 for tea/beverages).
 - "spiceLevel": STRICTLY one of "MILD", "MEDIUM", "SPICY", or "EXTRA_SPICY".
@@ -152,7 +156,7 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
       };
 
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -176,9 +180,10 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
         throw new Error("Could not detect any food items in this image. Please ensure the menu text and prices are legible.");
       }
 
-      setStagedItems(items);
-      setSelectedIndices(new Set(items.map((_, i) => i)));
-      setStatusMessage(`✨ Successfully extracted ${items.length} menu items from image!`);
+      const normalized = normalizeExtractedItems(items);
+      setStagedItems(normalized);
+      setSelectedIndices(new Set(normalized.map((_, i) => i)));
+      setStatusMessage(`✨ Successfully extracted ${normalized.length} menu items from image!`);
     } catch (err) {
       console.error("AI Menu Scan Error:", err);
       setErrorMessage(err.message || "Failed to scan menu image with AI. Please check your API key.");
@@ -231,9 +236,10 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
       }
 
       if (data.menuItems && data.menuItems.length > 0) {
-        setStagedItems(data.menuItems);
-        setSelectedIndices(new Set(data.menuItems.map((_, i) => i)));
-        setStatusMessage(`✨ Extracted ${data.menuItems.length} items from ${data.restaurantName || 'URL'}!`);
+        const normalized = normalizeExtractedItems(data.menuItems);
+        setStagedItems(normalized);
+        setSelectedIndices(new Set(normalized.map((_, i) => i)));
+        setStatusMessage(`✨ Extracted ${normalized.length} items from ${data.restaurantName || 'URL'}!`);
       } else {
         setErrorMessage("No menu items found at this URL. You can copy the page text and use the Smart Paste tab!");
       }
@@ -272,9 +278,10 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
       }
 
       if (data.items && data.items.length > 0) {
-        setStagedItems(data.items);
-        setSelectedIndices(new Set(data.items.map((_, i) => i)));
-        setStatusMessage(`✨ Parsed ${data.items.length} dishes from text!`);
+        const normalized = normalizeExtractedItems(data.items);
+        setStagedItems(normalized);
+        setSelectedIndices(new Set(normalized.map((_, i) => i)));
+        setStatusMessage(`✨ Parsed ${normalized.length} dishes from text!`);
       } else {
         setErrorMessage("Could not detect dish names and prices. Ensure each line has a format like: 'Dish Name - 250'.");
       }
@@ -344,6 +351,32 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
       return;
     }
 
+    const preparedItems = [];
+    for (const item of selectedItems) {
+      const name = (item.name || '').trim();
+      const price = parseNumericValue(item.price);
+      const servingCapacity = parseNumericValue(item.servingCapacity);
+      if (!name) {
+        setErrorMessage("Every selected dish must have a name.");
+        return;
+      }
+      if (price === null || price < 1) {
+        setErrorMessage(`Invalid price for "${name}". Price must be at least ₹1.`);
+        return;
+      }
+      if (servingCapacity === null || servingCapacity < 0.1 || servingCapacity > 10) {
+        setErrorMessage(`Invalid serving capacity for "${name}". Must be between 0.1 and 10.0.`);
+        return;
+      }
+      preparedItems.push({
+        ...item,
+        name,
+        price,
+        servingCapacity,
+        foodType: item.foodType === 'EGG' ? 'EGGETARIAN' : (item.foodType || 'NON_VEG')
+      });
+    }
+
     setIsProcessing(true);
     setStatusMessage("Saving items to restaurant in database...");
     setErrorMessage('');
@@ -356,13 +389,22 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
         if (!newRestaurantData.name.trim()) {
           throw new Error("Please enter a name for the new restaurant.");
         }
+        const lat = parseNumericValue(newRestaurantData.latitude);
+        const lng = parseNumericValue(newRestaurantData.longitude);
+        if (lat === null || lat < -90 || lat > 90 || lng === null || lng < -180 || lng > 180) {
+          throw new Error("Please enter valid Latitude (-90 to 90) and Longitude (-180 to 180).");
+        }
         const createRes = await fetch(apiUrl('/api/admin/restaurants'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'X-Admin-Token': adminToken
           },
-          body: JSON.stringify(newRestaurantData)
+          body: JSON.stringify({
+            ...newRestaurantData,
+            latitude: lat,
+            longitude: lng
+          })
         });
         if (!createRes.ok) throw new Error("Failed to create new restaurant.");
         const createdRest = await createRes.json();
@@ -380,7 +422,7 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
           'Content-Type': 'application/json',
           'X-Admin-Token': adminToken
         },
-        body: JSON.stringify(selectedItems)
+        body: JSON.stringify(preparedItems)
       });
 
       if (!bulkRes.ok) {
@@ -716,6 +758,26 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
                       className="form-input"
                     />
                   </div>
+                  <div>
+                    <label>Latitude (GPS)</label>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={newRestaurantData.latitude}
+                      onChange={e => setNewRestaurantData({ ...newRestaurantData, latitude: e.target.value })}
+                      className="form-input"
+                    />
+                  </div>
+                  <div>
+                    <label>Longitude (GPS)</label>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={newRestaurantData.longitude}
+                      onChange={e => setNewRestaurantData({ ...newRestaurantData, longitude: e.target.value })}
+                      className="form-input"
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -784,14 +846,17 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
                           >
                             <option value="VEG">🟢 Veg</option>
                             <option value="NON_VEG">🔴 Non-Veg</option>
-                            <option value="EGG">🟡 Egg</option>
+                            <option value="EGGETARIAN">🟡 Egg</option>
                           </select>
                         </td>
                         <td>
                           <input
                             type="number"
-                            value={item.price || 0}
-                            onChange={e => updateStagedItem(index, 'price', parseFloat(e.target.value) || 0)}
+                            min="1"
+                            step="any"
+                            aria-label={`Price for ${item.name || `item ${index + 1}`}`}
+                            value={item.price ?? ''}
+                            onChange={e => updateStagedItem(index, 'price', e.target.value)}
                             className="staging-inline-input price-input"
                           />
                         </td>
@@ -799,8 +864,11 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
                           <input
                             type="number"
                             step="0.25"
-                            value={item.servingCapacity || 1.0}
-                            onChange={e => updateStagedItem(index, 'servingCapacity', parseFloat(e.target.value) || 1.0)}
+                            min="0.1"
+                            max="10"
+                            aria-label={`Serving capacity for ${item.name || `item ${index + 1}`}`}
+                            value={item.servingCapacity ?? ''}
+                            onChange={e => updateStagedItem(index, 'servingCapacity', e.target.value)}
                             className="staging-inline-input"
                             title="Serves how many people"
                           />
