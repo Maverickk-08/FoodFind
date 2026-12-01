@@ -60,7 +60,7 @@ export default function MenuScannerModal({
   // 3. Smart Paste State
   const [pasteText, setPasteText] = useState('');
 
-  const adminToken = localStorage.getItem('foodfind_admin_token') || 'foodfind-secret-token-2026';
+  const adminToken = localStorage.getItem('foodfind_admin_token') || '';
 
   const normalizeExtractedItems = (items) => (items || []).map(item => ({
     ...item,

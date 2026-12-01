@@ -36,18 +36,28 @@ public class AdminServiceTest {
         restaurantRepository = Mockito.mock(RestaurantRepository.class);
         menuItemRepository = Mockito.mock(MenuItemRepository.class);
         adminService = new AdminService(restaurantRepository, menuItemRepository);
-        ReflectionTestUtils.setField(adminService, "adminUsername", "admin");
-        ReflectionTestUtils.setField(adminService, "adminPasswordRaw", "admin123");
+        ReflectionTestUtils.setField(adminService, "adminUsername", "testadmin");
+        ReflectionTestUtils.setField(adminService, "adminPasswordRaw", "test-pass-only");
         ReflectionTestUtils.invokeMethod(adminService, "initPasswordHash");
     }
 
     @Test
+    public void testStartupFailsWhenCredentialsAreBlank() {
+        AdminService unconfigured = new AdminService(restaurantRepository, menuItemRepository);
+        ReflectionTestUtils.setField(unconfigured, "adminUsername", " ");
+        ReflectionTestUtils.setField(unconfigured, "adminPasswordRaw", "");
+        assertThrows(IllegalStateException.class, () ->
+                ReflectionTestUtils.invokeMethod(unconfigured, "initPasswordHash")
+        );
+    }
+
+    @Test
     public void testAdminLoginVerifyAndLogout() {
-        AdminLoginResponse bad = adminService.authenticate(new AdminLoginRequest("admin", "wrong"));
+        AdminLoginResponse bad = adminService.authenticate(new AdminLoginRequest("testadmin", "wrong"));
         assertFalse(bad.isSuccess());
         assertNull(bad.getToken());
 
-        AdminLoginResponse ok = adminService.authenticate(new AdminLoginRequest("admin", "admin123"));
+        AdminLoginResponse ok = adminService.authenticate(new AdminLoginRequest("testadmin", "test-pass-only"));
         assertTrue(ok.isSuccess());
         assertNotNull(ok.getToken());
         assertTrue(adminService.isValidToken(ok.getToken()));

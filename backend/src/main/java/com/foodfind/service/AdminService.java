@@ -38,12 +38,12 @@ public class AdminService {
     private final MenuItemRepository menuItemRepository;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder(12);
 
-    @Value("${admin.username:admin}")
+    @Value("${admin.username}")
     private String adminUsername;
 
-    /** Store this as a BCrypt hash in application.properties for production.
+    /** Store this as a BCrypt hash in env var / config for production.
      *  If stored as plaintext it will be hashed at startup automatically. */
-    @Value("${admin.password:admin123}")
+    @Value("${admin.password}")
     private String adminPasswordRaw;
 
     // Resolved at startup: always stored as a BCrypt hash in memory
@@ -60,9 +60,14 @@ public class AdminService {
 
     @PostConstruct
     private void initPasswordHash() {
+        if (adminUsername == null || adminUsername.isBlank() || adminPasswordRaw == null || adminPasswordRaw.isBlank()) {
+            throw new IllegalStateException(
+                    "ADMIN_USERNAME and ADMIN_PASSWORD environment variables must be set and non-blank."
+            );
+        }
         // If the configured password already looks like a BCrypt hash, use it as-is.
         // Otherwise hash it now — this lets you upgrade to a hashed value in properties later.
-        if (adminPasswordRaw != null && adminPasswordRaw.startsWith("$2")) {
+        if (adminPasswordRaw.startsWith("$2")) {
             adminPasswordHash = adminPasswordRaw;
         } else {
             adminPasswordHash = passwordEncoder.encode(adminPasswordRaw);

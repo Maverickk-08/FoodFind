@@ -89,7 +89,7 @@ public class ControllerValidationTest {
 
         mockMvc.perform(post("/api/admin/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"admin\",\"password\":\"admin123\"}"))
+                        .content("{\"username\":\"testadmin\",\"password\":\"test-pass-only\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").value("valid-token"));
 
