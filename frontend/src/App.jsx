@@ -116,13 +116,26 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (isAnyModalOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!isAnyModalOpen) return undefined;
+
+    const scrollY = window.scrollY;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.style.width = '100%';
+
     return () => {
+      document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.width = '';
+      window.scrollTo(0, scrollY);
     };
   }, [isAnyModalOpen]);
 
@@ -233,9 +246,11 @@ export default function App() {
     }
   }, [params]);
 
-  // Initial load
+  // Initial load: only fetch automatically if user has already set a location
   useEffect(() => {
-    fetchRecommendations();
+    if (localStorage.getItem('foodfind_user_location')) {
+      fetchRecommendations();
+    }
   }, []);
 
   // Handle Mode Selection
@@ -533,7 +548,12 @@ export default function App() {
       {showLocationPrompt && (
         <LocationPromptModal
           currentLocationName={params.targetLocationName}
-          onClose={() => setShowLocationPrompt(false)}
+          onClose={() => {
+            setShowLocationPrompt(false);
+            if (combinations.length === 0 && !loading) {
+              fetchRecommendations();
+            }
+          }}
           onSelectLocation={(loc) => {
             const updated = {
               ...params,

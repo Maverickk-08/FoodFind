@@ -6965,3 +6965,32 @@ html, body, #root, .app-layout {
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
   }
 }
+
+/* === MODAL TOUCH-SCROLL ISOLATION & ALWAYS-VISIBLE ITEMS === */
+.modal-overlay {
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+
+.location-bottom-sheet,
+.customizer-modal-content,
+.bill-splitter-modal-content,
+.share-modal-content,
+.decision-room-modal-content,
+.restaurant-modal-content {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.items-section-heading {
+  font-size: 0.78rem;
+  color: var(--slate-500);
+  margin-bottom: 0.45rem;
+}
+
+.location-permission-note {
+  font-size: 0.82rem;
+  color: var(--slate-500);
+  margin: 0 0 0.75rem;
+  line-height: 1.4;
+}

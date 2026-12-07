@@ -133,12 +133,16 @@ export default function LocationPromptModal({ onClose, onSelectLocation, current
         <div className="location-sheet-header">
           <div className="location-sheet-title">
             <MapPin size={22} className="text-primary" />
-            <h3>Select Dining Location</h3>
+            <h3>{currentLocationName ? 'Select Dining Location' : 'Allow Location Access'}</h3>
           </div>
           <button className="modal-close-btn" onClick={onClose} title="Dismiss">
             <X size={18} />
           </button>
         </div>
+
+        <p className="location-permission-note">
+          Allow GPS to find combos near you, or pick a Hyderabad neighborhood below.
+        </p>
 
         {/* GPS Button */}
         <div className="location-gps-action">
@@ -156,7 +160,7 @@ export default function LocationPromptModal({ onClose, onSelectLocation, current
             ) : (
               <>
                 <Navigation size={17} />
-                <span>Use Live GPS</span>
+                <span>Allow &amp; Use Live GPS</span>
               </>
             )}
           </button>

@@ -1,16 +1,13 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { 
   Star, 
   MapPin, 
-  Sparkles, 
   Vote, 
   ExternalLink, 
   Sliders,
   Split,
   Share2,
   Heart,
-  ChevronDown,
-  ChevronUp,
   Navigation
 } from 'lucide-react';
 
@@ -26,7 +23,6 @@ export default function ComboCard({
   onToggleFavorite,
   isFavorite
 }) {
-  const [expanded, setExpanded] = useState(false);
   const savings = Math.max(0, budget - combo.totalPrice);
   const totalItemCount = combo.items.reduce((acc, curr) => acc + curr.quantity, 0);
 
@@ -87,39 +83,23 @@ export default function ComboCard({
         </div>
       </div>
 
-      {/* 3. Items Preview & Expand Accordion */}
+      {/* 3. Always-Visible Items List */}
       <div className="combo-items-compact-section">
-        <div className="items-summary-row" onClick={() => setExpanded(!expanded)}>
-          <span className="items-summary-text">
-            <strong>{totalItemCount} Items:</strong> {combo.items.map(i => `${i.quantity}× ${i.name}`).join(', ')}
-          </span>
-          <button type="button" className="btn-expand-items">
-            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
+        <div className="items-section-heading">
+          <strong>{totalItemCount} {totalItemCount === 1 ? 'Item' : 'Items'} Included</strong>
         </div>
-
-        {/* Detailed breakdown when expanded */}
-        {expanded && (
-          <div className="expanded-items-list animate-fade-in">
-            {combo.items.map((item, idx) => (
-              <div key={idx} className="expanded-item-row">
-                <span className="item-diet-dot">
-                  {item.foodType === 'VEG' ? '🟢' : item.foodType === 'EGGETARIAN' ? '🟡' : '🔴'}
-                </span>
-                <span className="expanded-item-qty">{item.quantity}×</span>
-                <span className="expanded-item-name">{item.name}</span>
-                <span className="expanded-item-price">₹{item.subtotal}</span>
-              </div>
-            ))}
-
-            {combo.explanation && (
-              <div className="compact-explanation">
-                <Sparkles size={13} className="text-primary flex-shrink-0" />
-                <span>{combo.explanation}</span>
-              </div>
-            )}
-          </div>
-        )}
+        <div className="expanded-items-list">
+          {combo.items.map((item, idx) => (
+            <div key={idx} className="expanded-item-row">
+              <span className="item-diet-dot">
+                {item.foodType === 'VEG' ? '🟢' : item.foodType === 'EGGETARIAN' ? '🟡' : '🔴'}
+              </span>
+              <span className="expanded-item-qty">{item.quantity}×</span>
+              <span className="expanded-item-name">{item.name}</span>
+              <span className="expanded-item-price">₹{item.subtotal}</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* 4. Streamlined Card Action Bar */}
