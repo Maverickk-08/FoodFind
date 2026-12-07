@@ -6879,3 +6879,53 @@ html, body, #root, .app-layout {
     box-sizing: border-box;
   }
 }
+
+/* === COMBO CARD 2-ROW LABELED ACTION BAR === */
+.restaurant-submeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+
+.compact-actions-row {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.55rem !important;
+  width: 100%;
+}
+
+.compact-primary-actions {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.compact-primary-actions .btn-card-primary,
+.compact-primary-actions .btn-card-secondary {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+}
+
+.compact-icon-actions {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 0.4rem !important;
+  width: 100% !important;
+  margin-left: 0 !important;
+}
+
+.compact-icon-actions .btn-card-icon {
+  width: 100% !important;
+  height: auto !important;
+  padding: 0.45rem 0.25rem !important;
+  flex-direction: column !important;
+  gap: 0.2rem !important;
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  color: var(--slate-700);
+  text-decoration: none;
+  border-radius: var(--radius-md);
+}

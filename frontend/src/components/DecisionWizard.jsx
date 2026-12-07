@@ -413,7 +413,7 @@ export default function DecisionWizard({
           onClick={onFetchRecommendations}
           disabled={loading}
         >
-          {loading ? "Finding Combinations..." : `Find Food Combos (${params.people}) →`}
+          {loading ? "Finding Combinations..." : "Find Food Combos →"}
         </button>
       </div>
     </div>

@@ -47,9 +47,7 @@ export default function ComboCard({
               <Star size={12} className="star-icon fill-gold" />
               <strong>{combo.restaurantRating}</strong>
             </span>
-            <span className="meta-separator">•</span>
             <span className="cuisine-text">{combo.cuisine}</span>
-            <span className="meta-separator">•</span>
             <span className="distance-pill">
               <MapPin size={11} />
               {combo.distanceKm} km ({combo.area})
@@ -126,25 +124,27 @@ export default function ComboCard({
 
       {/* 4. Streamlined Card Action Bar */}
       <div className="compact-actions-row">
-        <button
-          type="button"
-          className="btn-card-primary"
-          onClick={() => onSplitBill(combo)}
-          title="Split Bill & UPI QR"
-        >
-          <Split size={14} />
-          <span>Split Bill</span>
-        </button>
+        <div className="compact-primary-actions">
+          <button
+            type="button"
+            className="btn-card-primary"
+            onClick={() => onSplitBill(combo)}
+            title="Split Bill & UPI QR"
+          >
+            <Split size={15} />
+            <span>Split Bill</span>
+          </button>
 
-        <button
-          type="button"
-          className="btn-card-secondary"
-          onClick={() => onViewRestaurant(combo.restaurantId)}
-          title="View Full Menu"
-        >
-          <ExternalLink size={14} />
-          <span>Menu</span>
-        </button>
+          <button
+            type="button"
+            className="btn-card-secondary"
+            onClick={() => onViewRestaurant(combo.restaurantId)}
+            title="View Full Menu"
+          >
+            <ExternalLink size={15} />
+            <span>Menu</span>
+          </button>
+        </div>
 
         <div className="compact-icon-actions">
           <button
@@ -154,6 +154,7 @@ export default function ComboCard({
             title="Tweak Combo"
           >
             <Sliders size={15} />
+            <span>Tweak</span>
           </button>
 
           <button
@@ -163,6 +164,7 @@ export default function ComboCard({
             title="Share via WhatsApp"
           >
             <Share2 size={15} />
+            <span>Share</span>
           </button>
 
           <button
@@ -172,6 +174,7 @@ export default function ComboCard({
             title="Add to Group Decision Room"
           >
             <Vote size={15} />
+            <span>Vote</span>
           </button>
 
           <a
@@ -182,6 +185,7 @@ export default function ComboCard({
             title="Directions in Google Maps"
           >
             <Navigation size={15} />
+            <span>Maps</span>
           </a>
         </div>
       </div>

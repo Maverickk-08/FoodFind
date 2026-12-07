@@ -150,7 +150,7 @@ export default function CombinationList({
             Found <span className="highlight-count">{combinations.length}</span> Food Recommendations
           </h2>
           <p className="status-subtitle">
-            Portion-balanced for {people} friends · ₹{budget} budget near {targetLocationName}
+            Portion-balanced for {people} {people === 1 ? 'friend' : 'friends'} · ₹{budget} budget near {targetLocationName}
           </p>
         </div>
       </div>
