@@ -74,6 +74,14 @@ public class DataInitializer implements CommandLineRunner {
             locationHubRepository.saveAll(hydHubs);
         }
 
+        if (locationHubRepository.findByNameIgnoreCase("Gowlidoddi").isEmpty()) {
+            locationHubRepository.save(new LocationHub(
+                    "Gowlidoddi", "Hyderabad", 17.4292, 78.3378,
+                    "Hostels, student dhabas, biryani spots, and late-night fast bites.",
+                    "Biryani, Shawarma, Dhabas, Street Food, Fast Bites"
+            ));
+        }
+
         if (locationHubRepository.findByNameIgnoreCase("Siripuram").isEmpty()) {
             List<LocationHub> vizagHubs = Arrays.asList(
                     new LocationHub("Siripuram", "Visakhapatnam", 17.7214, 83.3156,

@@ -12,7 +12,7 @@ import { reverseGeocode } from '../utils/geoUtils.js';
 
 // Hyderabad Food Hubs & Localities
 const PRESET_HUBS = [
-  { name: 'Gowlidoddy', city: 'Hyderabad', lat: 17.4292, lng: 78.3378, tagline: 'Hostels, Student Dhabas & Fast Bites' },
+  { name: 'Gowlidoddi', city: 'Hyderabad', lat: 17.4292, lng: 78.3378, tagline: 'Hostels, Student Dhabas & Fast Bites' },
   { name: 'Gachibowli', city: 'Hyderabad', lat: 17.4401, lng: 78.3489, tagline: 'Night Dhabas, Tandoori & Mandi Hubs' },
   { name: 'Hitec City', city: 'Hyderabad', lat: 17.4435, lng: 78.3772, tagline: 'Tech Parks, Gourmet Burgers & Quick Combos' },
   { name: 'Madhapur', city: 'Hyderabad', lat: 17.4483, lng: 78.3915, tagline: 'Arabian Mandi, Cafes & Biryani' },
@@ -174,7 +174,7 @@ export default function LocationPromptModal({ onClose, onSelectLocation, current
           <Search size={16} className="search-icon" />
           <input 
             type="text" 
-            placeholder="Search neighborhood (e.g. Gowlidoddy, Madhapur)..." 
+            placeholder="Search neighborhood (e.g. Gowlidoddi, Madhapur)..." 
             value={customSearch}
             onChange={e => setCustomSearch(e.target.value)}
             className="location-search-input"
