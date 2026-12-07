@@ -313,15 +313,15 @@ export default function App() {
       .catch(() => {});
   };
 
-  // Reset Filters
+  // Reset Filters (preserve user's current location)
   const handleResetFilters = () => {
     const reset = {
       people: 3,
       budget: 800.0,
       isPerPersonBudget: false,
-      latitude: 17.4933,
-      longitude: 78.3914,
-      targetLocationName: "KPHB Colony",
+      latitude: params.latitude,
+      longitude: params.longitude,
+      targetLocationName: params.targetLocationName,
       radiusKm: 3.0,
       foodType: null,
       spiceLevel: null,

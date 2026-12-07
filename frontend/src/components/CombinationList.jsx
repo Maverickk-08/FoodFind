@@ -36,7 +36,7 @@ export default function CombinationList({
           <RefreshCw size={32} className="spin-animation text-primary" />
         </div>
         <h3>Computing Food Combinations...</h3>
-        <p>Analyzing nearby restaurant menus, matching portions for {people} friends within ₹{budget}.</p>
+        <p>Analyzing nearby restaurant menus, matching portions for {people} {people === 1 ? 'friend' : 'friends'} within ₹{budget}.</p>
       </div>
     );
   }
@@ -51,7 +51,7 @@ export default function CombinationList({
         <div className="unserved-badge-pill">Service Area Notice</div>
         <h3>We're not serving in {targetLocationName || "this location"} yet!</h3>
         <p className="unserved-explanation">
-          FoodFind is currently active in <strong>Hyderabad</strong> (Gowlidoddy, Gachibowli, Hitec City, Madhapur, KPHB). We are expanding to new neighborhoods soon.
+          FoodFind is currently active in <strong>Hyderabad</strong> (Gowlidoddi, Gachibowli, Hitec City, Madhapur, KPHB). We are expanding to new neighborhoods soon.
         </p>
 
         <div className="unserved-city-picker">

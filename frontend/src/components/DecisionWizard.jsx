@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Users, 
   IndianRupee, 
@@ -21,6 +21,22 @@ export default function DecisionWizard({
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [avoidInput, setAvoidInput] = useState('');
+  const [isViewingResults, setIsViewingResults] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const resultsEl = document.getElementById('results-section');
+      if (!resultsEl) {
+        setIsViewingResults(false);
+        return;
+      }
+      const rect = resultsEl.getBoundingClientRect();
+      setIsViewingResults(rect.top <= window.innerHeight * 0.45);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const cuisineOptions = [
     "Hyderabadi",
@@ -405,16 +421,26 @@ export default function DecisionWizard({
       )}
 
       {/* Main Calculate Action */}
-      <div className="wizard-action-footer">
-        <button
-          id="calculate-combos-btn"
-          type="button"
-          className="btn-primary calculate-btn"
-          onClick={onFetchRecommendations}
-          disabled={loading}
-        >
-          {loading ? "Finding Combinations..." : "Find Food Combos →"}
-        </button>
+      <div className={`wizard-action-footer ${isViewingResults ? 'compact-scroll-pill' : ''}`}>
+        {isViewingResults ? (
+          <button
+            type="button"
+            className="btn-secondary edit-filters-pill-btn"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          >
+            ↑ Edit Filters
+          </button>
+        ) : (
+          <button
+            id="calculate-combos-btn"
+            type="button"
+            className="btn-primary calculate-btn"
+            onClick={onFetchRecommendations}
+            disabled={loading}
+          >
+            {loading ? "Finding Combinations..." : "Find Food Combos →"}
+          </button>
+        )}
       </div>
     </div>
   );

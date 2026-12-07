@@ -6929,3 +6929,39 @@ html, body, #root, .app-layout {
   text-decoration: none;
   border-radius: var(--radius-md);
 }
+
+/* === MOBILE INPUT ZOOM PREVENTION & COMPACT SCROLL PILL === */
+@media (max-width: 768px) {
+  .budget-input,
+  .avoid-input,
+  .location-search-box .location-search-input,
+  .upi-input,
+  .voter-input,
+  .admin-input,
+  .menu-search-input {
+    font-size: 16px !important;
+  }
+
+  .wizard-action-footer.compact-scroll-pill {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    border-top: none !important;
+    box-shadow: none !important;
+    display: flex;
+    justify-content: center;
+    padding: 0.5rem 1rem 0.75rem !important;
+    pointer-events: none;
+  }
+
+  .edit-filters-pill-btn {
+    pointer-events: auto;
+    border-radius: var(--radius-full) !important;
+    padding: 0.55rem 1.15rem !important;
+    font-size: 0.84rem !important;
+    font-weight: 700 !important;
+    background: rgba(15, 23, 42, 0.92) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  }
+}
