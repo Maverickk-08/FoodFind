@@ -34,9 +34,9 @@ export default function MenuScannerModal({
     name: '',
     cuisine: '',
     address: '',
-    area: 'Siripuram',
-    latitude: 17.7214,
-    longitude: 83.3156
+    area: 'Gowlidoddi',
+    latitude: 17.4292,
+    longitude: 78.3378
   });
 
   // Staging items extracted by AI / URL / Paste
@@ -607,7 +607,7 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
               <div className="url-input-row">
                 <input
                   type="url"
-                  placeholder="e.g. https://www.swiggy.com/city/visakhapatnam/the-spicy-venue-siripuram-..."
+                  placeholder="e.g. https://www.swiggy.com/city/hyderabad/..."
                   value={importUrl}
                   onChange={e => setImportUrl(e.target.value)}
                   className="form-input"
@@ -752,7 +752,7 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
                     <label>Neighborhood / Area</label>
                     <input
                       type="text"
-                      placeholder="e.g. Siripuram, Visakhapatnam"
+                      placeholder="e.g. Gowlidoddi, Hyderabad"
                       value={newRestaurantData.area}
                       onChange={e => setNewRestaurantData({ ...newRestaurantData, area: e.target.value })}
                       className="form-input"

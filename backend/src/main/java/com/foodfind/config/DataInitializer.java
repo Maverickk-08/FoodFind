@@ -81,35 +81,11 @@ public class DataInitializer implements CommandLineRunner {
                     "Biryani, Shawarma, Dhabas, Street Food, Fast Bites"
             ));
         }
-
-        if (locationHubRepository.findByNameIgnoreCase("Siripuram").isEmpty()) {
-            List<LocationHub> vizagHubs = Arrays.asList(
-                    new LocationHub("Siripuram", "Visakhapatnam", 17.7214, 83.3156,
-                            "Central university & cultural foodie hub packed with Andhra messes, MLA biryani, and cafes.",
-                            "MLA Potlam Biryani, Apricot Delight, Filter Coffee, Shawarma"),
-                    new LocationHub("MVP Colony", "Visakhapatnam", 17.7412, 83.3341,
-                            "Major residential culinary district famous for tiffin centers, street food rolls, and family dhabas.",
-                            "Andhra Tiffins, Double Egg Chicken Rolls, Biryani, Dhabas"),
-                    new LocationHub("Jagadamba Junction", "Visakhapatnam", 17.7126, 83.3006,
-                            "Iconic central hub renowned for heritage Andhra meals, Mughlai dum biryanis, and late-night street food.",
-                            "Andhra Thali Meals, Hyderabadi Dum Biryani, Sweet Pan, Seafood"),
-                    new LocationHub("Rushikonda Beach", "Visakhapatnam", 17.7820, 83.3852,
-                            "Scenic coastal beach hub famous for sea-view dhabas, spicy local prawn fry, and fish curries.",
-                            "Royyala Vepudu (Prawn Fry), Vanjaram Fish Fry, Bamboo Chicken, Sea Breeze Bites"),
-                    new LocationHub("Gajuwaka", "Visakhapatnam", 17.6905, 83.2095,
-                            "Dynamic South Vizag food hub with spicy Andhra curries, tandoori grills, and family multi-cuisine.",
-                            "Natukodi Pulusu, Ghee Roast Dosa, Chicken Dum Biryani, Tandoori")
-            );
-            locationHubRepository.saveAll(vizagHubs);
-        }
     }
 
     private void seedRestaurantsAndMenus() {
         if (restaurantRepository.count() == 0) {
             seedHyderabadRestaurants();
-        }
-        if (restaurantRepository.findByNameIgnoreCase("The Spicy Venue").isEmpty()) {
-            seedVizagRestaurants();
         }
     }
 

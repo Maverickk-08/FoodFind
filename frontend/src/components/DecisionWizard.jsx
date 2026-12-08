@@ -21,6 +21,7 @@ export default function DecisionWizard({
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [avoidInput, setAvoidInput] = useState('');
+  const [gpsError, setGpsError] = useState('');
   const [isViewingResults, setIsViewingResults] = useState(false);
 
   useEffect(() => {
@@ -98,9 +99,10 @@ export default function DecisionWizard({
             longitude: lng,
             name: resolvedName
           }));
+          setGpsError('');
         },
         () => {
-          alert("Could not retrieve GPS location. Please select your area from the dropdown.");
+          setGpsError("GPS unavailable — select an area from the dropdown.");
         },
         { timeout: 10000, enableHighAccuracy: true }
       );
@@ -279,6 +281,11 @@ export default function DecisionWizard({
               <span>Use My GPS</span>
             </button>
           </div>
+          {gpsError && (
+            <p style={{ color: '#dc2626', fontSize: '0.78rem', fontWeight: 600, margin: '0.35rem 0 0' }}>
+              {gpsError}
+            </p>
+          )}
 
           {/* Radius Slider */}
           <div className="radius-slider-group compact-slider">

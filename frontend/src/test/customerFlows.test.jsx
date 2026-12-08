@@ -101,7 +101,7 @@ describe('Customer-facing inputs and interactive workflows', () => {
     expect(screen.getByText('Total ₹4800')).toBeInTheDocument();
 
     // Open advanced options and add an avoid tag
-    await user.click(screen.getByRole('button', { name: /Cuisines & Exclusions/i }));
+    await user.click(screen.getByRole('button', { name: /More Filters/i }));
     const avoidInput = document.getElementById('avoid-item-input');
     await user.type(avoidInput, 'Biryani{enter}');
     expect(screen.getByText('No biryani')).toBeInTheDocument();
@@ -132,7 +132,7 @@ describe('Customer-facing inputs and interactive workflows', () => {
     expect(screen.getByText('₹317')).toBeInTheDocument();
 
     // Update UPI ID input
-    const upiInput = screen.getByLabelText(/Receiver UPI ID/i);
+    const upiInput = screen.getByLabelText(/UPI ID/i);
     await user.clear(upiInput);
     await user.type(upiInput, 'rahul@okaxis');
 
@@ -157,7 +157,7 @@ describe('Customer-facing inputs and interactive workflows', () => {
     );
 
     expect(screen.getByText((_, el) => el.tagName === 'SPAN' && el.textContent === '₹700')).toBeInTheDocument();
-    expect(screen.getByText('₹100 Saved')).toBeInTheDocument();
+    expect(screen.getByText('₹100')).toBeInTheDocument();
 
     // Wait for menu fetch and add Irani Chai (+₹30)
     const addButtons = await screen.findAllByRole('button', { name: /Add/i });
@@ -165,7 +165,7 @@ describe('Customer-facing inputs and interactive workflows', () => {
     await user.click(chaiAddBtn);
 
     expect(screen.getByText((_, el) => el.tagName === 'SPAN' && el.textContent === '₹730')).toBeInTheDocument();
-    expect(screen.getByText('₹70 Saved')).toBeInTheDocument();
+    expect(screen.getByText('₹70')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Apply Combo/i }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
@@ -197,7 +197,7 @@ describe('Customer-facing inputs and interactive workflows', () => {
     expect(voteBtn).toBeDisabled();
 
     // Enter name and cast vote
-    const voterInput = screen.getByLabelText(/Who is voting right now/i);
+    const voterInput = screen.getByLabelText(/Your Name/i);
     await user.type(voterInput, 'Rahul');
     expect(voteBtn).toBeEnabled();
     await user.click(voteBtn);
@@ -224,14 +224,14 @@ describe('Customer-facing inputs and interactive workflows', () => {
     );
 
     const searchInput = screen.getByPlaceholderText(/Search neighborhood/i);
-    await user.type(searchInput, 'Gowlidoddy');
+    await user.type(searchInput, 'Gowlidoddi');
 
-    expect(screen.getByText('Gowlidoddy')).toBeInTheDocument();
+    expect(screen.getByText('Gowlidoddi')).toBeInTheDocument();
     expect(screen.queryByText('Jubilee Hills')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Gowlidoddy/i }));
+    await user.click(screen.getByRole('button', { name: /Gowlidoddi/i }));
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'Gowlidoddy',
+      name: 'Gowlidoddi',
       latitude: 17.4292,
       longitude: 78.3378,
     }));

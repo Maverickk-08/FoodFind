@@ -163,6 +163,8 @@ describe('AdminPage & MenuScannerModal input behavior', () => {
     await user.click(screen.getByRole('button', { name: /Add New Restaurant/i }));
 
     await user.type(screen.getByPlaceholderText(/e\.g\. Mandi 36/i), 'Biryani House');
+    await user.type(screen.getByPlaceholderText(/e\.g\. Arabian, Mandi/i), 'Hyderabadi, Biryani');
+    await user.type(screen.getByPlaceholderText(/e\.g\. Metro Pillar 12/i), 'Main Road, Gowlidoddi');
 
     const latInput = screen.getByLabelText(/Latitude \(GPS\)/i);
     const lngInput = screen.getByLabelText(/Longitude \(GPS\)/i);

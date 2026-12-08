@@ -38,18 +38,13 @@ import {
 } from '../utils/numberInput.js';
 
 const PRESET_HUBS = [
-  // Visakhapatnam (Vizag) Hubs
-  { name: 'Siripuram', lat: 17.7214, lng: 83.3156 },
-  { name: 'MVP Colony', lat: 17.7412, lng: 83.3341 },
-  { name: 'Jagadamba Junction', lat: 17.7126, lng: 83.3006 },
-  { name: 'Rushikonda Beach', lat: 17.7820, lng: 83.3852 },
-  { name: 'Gajuwaka', lat: 17.6905, lng: 83.2095 },
-
   // Hyderabad Hubs
-  { name: 'KPHB Colony', lat: 17.4933, lng: 78.3914 },
-  { name: 'Madhapur', lat: 17.4483, lng: 78.3915 },
-  { name: 'Hitec City', lat: 17.4435, lng: 78.3772 },
+  { name: 'Gowlidoddi', lat: 17.4292, lng: 78.3378 },
   { name: 'Gachibowli', lat: 17.4401, lng: 78.3489 },
+  { name: 'Hitec City', lat: 17.4435, lng: 78.3772 },
+  { name: 'Madhapur', lat: 17.4483, lng: 78.3915 },
+  { name: 'Kondapur', lat: 17.4687, lng: 78.3615 },
+  { name: 'KPHB Colony', lat: 17.4933, lng: 78.3914 },
   { name: 'Jubilee Hills', lat: 17.4319, lng: 78.4073 },
   { name: 'Banjara Hills', lat: 17.4156, lng: 78.4357 }
 ];
@@ -88,18 +83,18 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
     name: '',
     cuisine: '',
     address: '',
-    area: 'KPHB Colony',
-    latitude: 17.4933,
-    longitude: 78.3914,
-    rating: 4.3,
-    reviewCount: 450,
+    area: 'Gowlidoddi',
+    latitude: 17.4292,
+    longitude: 78.3378,
+    rating: 4.2,
+    reviewCount: 0,
     priceRange: '₹₹',
     isTrending: false,
     isHiddenGem: false,
-    imageUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&q=80',
-    openingHours: '11:00 AM - 11:00 PM',
-    phone: '+91 98480 99999',
-    description: 'Famous local restaurant with delicious specialties.'
+    imageUrl: '',
+    openingHours: '',
+    phone: '',
+    description: ''
   });
 
   const [showDishForm, setShowDishForm] = useState(false);
@@ -245,20 +240,20 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
     setRestaurantFormError('');
     setRestaurantForm({
       name: '',
-      cuisine: 'Biryani, North Indian, Chinese',
-      address: 'Road No 1, KPHB',
-      area: 'KPHB Colony',
-      latitude: 17.4933,
-      longitude: 78.3914,
-      rating: 4.3,
-      reviewCount: 350,
+      cuisine: '',
+      address: '',
+      area: 'Gowlidoddi',
+      latitude: 17.4292,
+      longitude: 78.3378,
+      rating: 4.2,
+      reviewCount: 0,
       priceRange: '₹₹',
       isTrending: false,
       isHiddenGem: false,
-      imageUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&q=80',
-      openingHours: '11:00 AM - 11:00 PM',
-      phone: '+91 98480 12345',
-      description: 'Popular spot known for great food and quick service.'
+      imageUrl: '',
+      openingHours: '',
+      phone: '',
+      description: ''
     });
     setShowRestaurantForm(true);
   };
