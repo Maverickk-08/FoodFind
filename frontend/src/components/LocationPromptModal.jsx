@@ -217,7 +217,6 @@ export default function LocationPromptModal({ onClose, onSelectLocation, current
                   <Building2 size={16} className="text-primary" />
                   <div className="hub-item-text">
                     <span className="hub-name">{hub.name}</span>
-                    <span className="hub-tagline">{hub.tagline}</span>
                   </div>
                 </div>
                 {isCurrent && <span className="hub-current-tag">Current</span>}

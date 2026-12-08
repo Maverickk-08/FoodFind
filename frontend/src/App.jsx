@@ -263,17 +263,16 @@ export default function App() {
     trackEvent('SURPRISE_ME', params.targetLocationName, 'Surprise Me Clicked');
   };
 
-  // Handle Vote Action
+  // Handle Shortlist Toggle for Group Vote
   const handleVoteCombo = (combo) => {
     setVotedCombos(prev => {
-      const exists = prev.find(c => c.id === combo.id);
+      const exists = prev.some(c => c.id === combo.id);
       if (exists) {
-        return prev.map(c => c.id === combo.id ? { ...c, votes: (c.votes || 0) + 1 } : c);
+        return prev.filter(c => c.id !== combo.id);
       }
-      return [...prev, { ...combo, votes: 1 }];
+      return [...prev, { ...combo, votes: 0 }];
     });
     trackEvent('VOTE', params.targetLocationName, combo.restaurantName);
-    setShowDecisionRoom(true);
   };
 
   // Handle Favorite Toggle (per-device localStorage)
@@ -450,6 +449,7 @@ export default function App() {
             onShareCombo={(combo) => setSharingCombo(combo)}
             onToggleFavorite={handleToggleFavorite}
             favorites={favorites}
+            votedCombos={votedCombos}
             onResetFilters={handleResetFilters}
             apiError={apiError}
             onRetry={() => fetchRecommendations()}

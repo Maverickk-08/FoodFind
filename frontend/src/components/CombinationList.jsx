@@ -27,6 +27,7 @@ export default function CombinationList({
   onShareCombo,
   onToggleFavorite,
   favorites = [],
+  votedCombos = [],
   onResetFilters,
   apiError = false,
   onRetry
@@ -92,36 +93,38 @@ export default function CombinationList({
   if (nearbyStats?.checked && nearbyStats?.restaurantsInRadius === 0 && nearbyStats?.nearestRestaurant) {
     const nearest = nearbyStats.nearestRestaurant;
     const distanceKm = nearest.distanceKm ? nearest.distanceKm.toFixed(1) : '?';
-    const suggestedRadius = Math.min(25, Math.ceil((nearest.distanceKm || 3) + 1));
+    const suggestedRadius = Math.min(10, Math.ceil((nearest.distanceKm || 3) + 1));
+    const canExpand = nearest.distanceKm && nearest.distanceKm <= 10;
 
     return (
       <div className="combo-list-state empty-state radius-empty-state animate-fade-in">
         <div className="empty-icon-box">
-          <Navigation size={38} className="text-amber-400" />
+          <MapPinOff size={34} className="text-primary" />
         </div>
-        <div className="radius-badge-pill">Radius Filter</div>
-        <h3>No restaurants found within {radiusKm} km of {targetLocationName}</h3>
+        <h3>No restaurants near {targetLocationName} yet</h3>
         <p>
-          The closest available spot is <strong>{nearest.name}</strong> ({distanceKm} km away in {nearest.area}).
+          Closest spot is <strong>{nearest.name}</strong> ({distanceKm} km away in {nearest.area}).
         </p>
 
         <div className="radius-action-row">
           <button
             type="button"
             className="btn-primary"
-            onClick={() => onExpandRadius && onExpandRadius(suggestedRadius)}
-          >
-            <RefreshCw size={15} />
-            <span>Expand Radius to {suggestedRadius} km</span>
-          </button>
-          <button
-            type="button"
-            className="btn-secondary"
             onClick={onOpenLocationPrompt}
           >
             <MapPin size={15} />
-            <span>Change Neighborhood</span>
+            <span>Choose Another Area</span>
           </button>
+          {canExpand && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => onExpandRadius && onExpandRadius(suggestedRadius)}
+            >
+              <RefreshCw size={15} />
+              <span>Search {suggestedRadius} km</span>
+            </button>
+          )}
         </div>
       </div>
     );
@@ -189,6 +192,7 @@ export default function CombinationList({
             onShareCombo={onShareCombo}
             onToggleFavorite={onToggleFavorite}
             isFavorite={isFavorite(combo.id)}
+            isInPoll={votedCombos.some(v => v.id === combo.id)}
           />
         ))}
       </div>

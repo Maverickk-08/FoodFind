@@ -6997,3 +6997,51 @@ html, body, #root, .app-layout {
   margin: 0 0 0.75rem;
   line-height: 1.4;
 }
+
+/* === LIGHT EMPTY-STATE CARDS, UNIFORM CUSTOMIZER ROWS, CATEGORY SCROLL & SHORTLIST === */
+.radius-empty-state,
+.unserved-state {
+  background: #ffffff !important;
+  color: var(--slate-800) !important;
+  border: 1px solid var(--border-medium) !important;
+  box-shadow: var(--shadow-sm);
+}
+
+.radius-empty-state h3,
+.unserved-state h3 {
+  color: var(--slate-900) !important;
+}
+
+.radius-empty-state p,
+.unserved-state p {
+  color: var(--slate-600) !important;
+}
+
+.btn-card-icon.in-poll {
+  background: var(--primary-light) !important;
+  color: var(--primary) !important;
+  border-color: var(--primary-subtle) !important;
+}
+
+@media (max-width: 768px) {
+  .customizer-item-row {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+  }
+
+  .customizer-item-row .item-info-group {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  .customizer-item-row .item-stepper-actions {
+    flex-shrink: 0 !important;
+  }
+
+  .customizer-cat-scroll {
+    justify-content: flex-start !important;
+    padding: 0.25rem 0 0.5rem !important;
+    margin: 0 !important;
+  }
+}

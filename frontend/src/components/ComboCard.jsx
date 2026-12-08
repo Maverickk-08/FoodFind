@@ -21,7 +21,8 @@ export default function ComboCard({
   onSplitBill,
   onShareCombo,
   onToggleFavorite,
-  isFavorite
+  isFavorite,
+  isInPoll = false
 }) {
   const savings = Math.max(0, budget - combo.totalPrice);
   const totalItemCount = combo.items.reduce((acc, curr) => acc + curr.quantity, 0);
@@ -149,12 +150,12 @@ export default function ComboCard({
 
           <button
             type="button"
-            className="btn-card-icon"
+            className={`btn-card-icon ${isInPoll ? 'in-poll' : ''}`}
             onClick={() => onVoteCombo(combo)}
-            title="Add to Group Decision Room"
+            title={isInPoll ? "Remove from Group Vote poll" : "Add to Group Vote poll"}
           >
             <Vote size={15} />
-            <span>Vote</span>
+            <span>{isInPoll ? 'In Poll ✓' : 'Shortlist'}</span>
           </button>
 
           <a
