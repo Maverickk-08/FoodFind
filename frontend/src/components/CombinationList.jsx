@@ -147,10 +147,10 @@ export default function CombinationList({
       <div className="results-status-bar">
         <div className="status-title-group">
           <h2>
-            Found <span className="highlight-count">{combinations.length}</span> Food Recommendations
+            <span className="highlight-count">{combinations.length}</span> {combinations.length === 1 ? 'Combo' : 'Combos'}
           </h2>
           <p className="status-subtitle">
-            Portion-balanced for {people} {people === 1 ? 'friend' : 'friends'} · ₹{budget} budget near {targetLocationName}
+            {people} {people === 1 ? 'friend' : 'friends'} · ₹{budget} · {targetLocationName}
           </p>
         </div>
       </div>

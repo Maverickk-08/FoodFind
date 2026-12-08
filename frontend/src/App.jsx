@@ -165,19 +165,7 @@ export default function App() {
       .catch(err => console.error("Error fetching location hubs:", err));
   }, []);
 
-  // Sync favorites with backend
-  useEffect(() => {
-    fetch(apiUrl('/api/favorites'))
-      .then(res => res.json())
-      .then(data => {
-        if (data && data.length > 0) {
-          setFavorites(data);
-        }
-      })
-      .catch(err => console.error("Error fetching backend favorites:", err));
-  }, []);
-
-  // Save favorites to localStorage
+  // Save per-device favorites to localStorage
   useEffect(() => {
     localStorage.setItem('foodfind_favorites', JSON.stringify(favorites));
   }, [favorites]);
@@ -282,12 +270,11 @@ export default function App() {
     setShowDecisionRoom(true);
   };
 
-  // Handle Favorite Toggle
+  // Handle Favorite Toggle (per-device localStorage)
   const handleToggleFavorite = (combo) => {
     const isFav = favorites.some(f => f.comboId === combo.id || f.id === combo.id);
     if (isFav) {
       setFavorites(prev => prev.filter(f => f.comboId !== combo.id && f.id !== combo.id));
-      fetch(apiUrl(`/api/favorites/${combo.id}`), { method: 'DELETE' }).catch(() => {});
     } else {
       const newFav = {
         comboId: combo.id,
@@ -300,17 +287,11 @@ export default function App() {
         itemsSummary: combo.items.map(i => `${i.quantity}x ${i.name}`).join(' + ')
       };
       setFavorites(prev => [newFav, ...prev]);
-      fetch(apiUrl('/api/favorites'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newFav)
-      }).catch(() => {});
     }
   };
 
   const handleRemoveFavorite = (id) => {
     setFavorites(prev => prev.filter(f => f.comboId !== id && f.id !== id));
-    fetch(apiUrl(`/api/favorites/${id}`), { method: 'DELETE' }).catch(() => {});
   };
 
   // Handle Custom Combo Saved from Customizer
@@ -355,15 +336,9 @@ export default function App() {
     fetchRecommendations(updated);
   };
 
-  const handleSwitchToCityHub = (city) => {
-    let hub = null;
-    if (city === 'VISAKHAPATNAM') {
-      hub = locationHubs.find(h => h.city?.toLowerCase().includes('visakha') || h.name.includes('Siripuram'))
-        || { name: 'Siripuram', city: 'Visakhapatnam', latitude: 17.7214, longitude: 83.3156 };
-    } else {
-      hub = locationHubs.find(h => h.city?.toLowerCase().includes('hyder') || h.name.includes('KPHB'))
-        || { name: 'KPHB Colony', city: 'Hyderabad', latitude: 17.4933, longitude: 78.3914 };
-    }
+  const handleSwitchToCityHub = () => {
+    const hub = locationHubs.find(h => h.city?.toLowerCase().includes('hyder') || h.name.includes('KPHB'))
+      || { name: 'KPHB Colony', city: 'Hyderabad', latitude: 17.4933, longitude: 78.3914 };
 
     const displayName = hub.city ? `${hub.name} (${hub.city})` : hub.name;
     const updated = {
@@ -379,7 +354,7 @@ export default function App() {
     }));
     setParams(updated);
     fetchRecommendations(updated);
-    trackEvent('LOCATION_SET', displayName, `User explored ${city} from unserved notice`);
+    trackEvent('LOCATION_SET', displayName, 'User switched to Hyderabad hub');
   };
 
   const effectiveBudget = (Number(params.budget) || 0) * (params.isPerPersonBudget ? params.people : 1);
@@ -548,6 +523,7 @@ export default function App() {
       {showLocationPrompt && (
         <LocationPromptModal
           currentLocationName={params.targetLocationName}
+          locationHubs={locationHubs}
           onClose={() => {
             setShowLocationPrompt(false);
             if (combinations.length === 0 && !loading) {

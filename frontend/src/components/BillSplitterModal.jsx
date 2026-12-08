@@ -15,7 +15,7 @@ import QRCode from 'qrcode';
 
 export default function BillSplitterModal({ combo, people, onClose }) {
   const [splitMode, setSplitMode] = useState('EQUAL'); // 'EQUAL' or 'DIETARY'
-  const [upiId, setUpiId] = useState('friend@upi');
+  const [upiId, setUpiId] = useState('');
   const [copied, setCopied] = useState(false);
   const [vegCount, setVegCount] = useState(1);
   const [nonVegCount, setNonVegCount] = useState(Math.max(1, people - 1));
@@ -90,8 +90,8 @@ export default function BillSplitterModal({ combo, people, onClose }) {
             <Split size={24} className="text-primary" />
           </div>
           <div>
-            <h2>Smart Group Bill Splitter & UPI QR</h2>
-            <p>{combo.restaurantName} • Total Bill: <strong>₹{totalBill}</strong></p>
+            <h2>Split Bill</h2>
+            <p>{combo.restaurantName} • ₹{totalBill}</p>
           </div>
         </div>
 
@@ -120,7 +120,7 @@ export default function BillSplitterModal({ combo, people, onClose }) {
         <div className="split-results-panel">
           {splitMode === 'EQUAL' ? (
             <div className="equal-split-card">
-              <span className="split-card-label">Everyone Pays Equally:</span>
+              <span className="split-card-label">Per Person</span>
               <div className="split-big-amount">
                 <span className="rupee">₹</span>
                 <span className="num">{equalShare}</span>
@@ -173,7 +173,7 @@ export default function BillSplitterModal({ combo, people, onClose }) {
         <div className="upi-payment-section">
           <div className="upi-config-bar">
             <label htmlFor="upi-vpa-input">
-              <Smartphone size={14} /> Receiver UPI ID (VPA):
+              <Smartphone size={14} /> UPI ID:
             </label>
             <input
               id="upi-vpa-input"
@@ -181,15 +181,23 @@ export default function BillSplitterModal({ combo, people, onClose }) {
               className="upi-input"
               value={upiId}
               onChange={(e) => setUpiId(e.target.value)}
-              placeholder="e.g. mobile@upi, name@okhdfcbank"
+              placeholder="yourname@upi"
             />
           </div>
 
           <div className="qr-and-actions-row">
             {/* QR Canvas */}
             <div className="qr-box">
-              <canvas ref={canvasRef} />
-              <span className="qr-scan-label">Scan with GPay, PhonePe, Paytm</span>
+              {upiId.trim() ? (
+                <>
+                  <canvas ref={canvasRef} />
+                  <span className="qr-scan-label">Scan with any UPI app</span>
+                </>
+              ) : (
+                <span className="qr-scan-label" style={{ padding: '1.25rem 0.75rem', textAlign: 'center' }}>
+                  Enter your UPI ID above to generate QR
+                </span>
+              )}
             </div>
 
             {/* Quick Share Buttons */}

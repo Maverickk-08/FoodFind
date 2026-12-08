@@ -17,20 +17,14 @@ export default function ShareModal({ combo, people, budget, onClose }) {
     ?.map(i => `• ${i.quantity}x ${i.name} (₹${i.subtotal})`)
     .join('\n');
 
-  const shareText = `🍽️ *FoodFind Group Dining Plan!*
-📍 *${combo.restaurantName}* (${combo.area} - ${combo.distanceKm} km away)
-⭐ Rating: ${combo.restaurantRating}★
+  const shareText = `FoodFind — ${combo.restaurantName} (${combo.area || 'Hyderabad'})
+${combo.restaurantRating}★ • ${combo.distanceKm} km away
 
-🍱 *Recommended Food Bundle:*
+Items:
 ${itemsFormatted}
 
-💰 *Bill Summary:*
-• Total: *₹${combo.totalPrice}* (₹${combo.pricePerPerson}/person for ${people} friends)
-• Budget Savings: *₹${combo.budgetRemaining} Saved* under ₹${budget} budget
-
-💡 *Why this combo:* ${combo.explanation}
-
-🔗 Find & Vote on FoodFind: ${typeof window !== "undefined" ? window.location.origin : ""}`;
+Total: ₹${combo.totalPrice} (₹${combo.pricePerPerson}/head for ${people})
+${typeof window !== "undefined" ? window.location.origin : ""}`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(shareText);
@@ -54,8 +48,7 @@ ${itemsFormatted}
             <Share2 size={24} className="text-primary" />
           </div>
           <div>
-            <h2>Share Dining Plan with Your Group</h2>
-            <p>Send formatted food combination details directly to your friends on WhatsApp.</p>
+            <h2>Share Plan</h2>
           </div>
         </div>
 

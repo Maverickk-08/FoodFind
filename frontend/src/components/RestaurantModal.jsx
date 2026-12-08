@@ -145,7 +145,7 @@ export default function RestaurantModal({ restaurantId, userLat, userLon, onClos
             {/* Menu Header & Search */}
             <div className="modal-menu-section">
               <div className="menu-section-header">
-                <h3>Restaurant Menu ({restaurant.menuItems?.length || 0} items)</h3>
+                <h3>Menu ({restaurant.menuItems?.length || 0})</h3>
                 
                 <div className="menu-search-wrapper">
                   <Search size={16} className="menu-search-icon" />

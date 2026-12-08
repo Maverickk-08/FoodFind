@@ -135,36 +135,34 @@ export default function ComboCustomizerModal({
         <div className="customizer-header">
           <div className="header-badge-row">
             <span className="customizer-badge">
-              <Sparkles size={14} /> Tweak & Customize Combo
+              <Sparkles size={14} /> Tweak Combo
             </span>
             <span className="restaurant-tag">{combo.restaurantName}</span>
           </div>
-          <h2>Fine-Tune Food Choices for {people} Friends</h2>
-          <p>Add, remove, or swap dishes. Watch your budget and portion meters update live.</p>
         </div>
 
         {/* Live Feedback Summary Meter */}
         <div className={`live-meter-card ${isOverBudget ? 'over-budget' : ''}`}>
           <div className="meter-col">
-            <span className="meter-label">Total Bill</span>
+            <span className="meter-label">Bill</span>
             <span className={`meter-value ${isOverBudget ? 'text-danger' : ''}`}>₹{totalCost.toFixed(0)}</span>
-            <span className="meter-sub">Budget: ₹{budget}</span>
+            <span className="meter-sub">Cap ₹{budget}</span>
           </div>
 
           <div className="meter-col">
-            <span className="meter-label">Budget Savings</span>
+            <span className="meter-label">{isOverBudget ? 'Over' : 'Saved'}</span>
             <span className={`meter-value ${isOverBudget ? 'text-danger' : 'text-success'}`}>
-              {isOverBudget ? `-₹${(totalCost - budget).toFixed(0)} Over` : `₹${savings.toFixed(0)} Saved`}
+              {isOverBudget ? `₹${(totalCost - budget).toFixed(0)}` : `₹${savings.toFixed(0)}`}
             </span>
-            <span className="meter-sub">{pricePerPerson}/person</span>
+            <span className="meter-sub">₹{pricePerPerson}/head</span>
           </div>
 
           <div className="meter-col">
-            <span className="meter-label">Estimated Food Capacity</span>
+            <span className="meter-label">Servings</span>
             <span className={`meter-value ${isPortionAdequate ? 'text-success' : 'text-warning'}`}>
-              ~{totalServings} Servings
+              ~{totalServings}
             </span>
-            <span className="meter-sub">{isPortionAdequate ? `Feeds ${people} well` : `May be light for ${people}`}</span>
+            <span className="meter-sub">{isPortionAdequate ? `Good for ${people}` : `Light for ${people}`}</span>
           </div>
         </div>
 
@@ -179,7 +177,7 @@ export default function ComboCustomizerModal({
           {/* Left: Current Combo Items */}
           <div className="customizer-panel">
             <div className="panel-title-row">
-              <h3>Items in this Combo ({currentItems.reduce((a, c) => a + c.quantity, 0)})</h3>
+              <h3>Selected ({currentItems.reduce((a, c) => a + c.quantity, 0)})</h3>
             </div>
 
             {currentItems.length === 0 ? (
@@ -234,7 +232,7 @@ export default function ComboCustomizerModal({
           {/* Right: Add from Restaurant Menu */}
           <div className="customizer-panel menu-panel">
             <div className="panel-title-row">
-              <h3>Add Dishes from {combo.restaurantName}</h3>
+              <h3>Menu</h3>
             </div>
 
             {/* Category Scroll */}

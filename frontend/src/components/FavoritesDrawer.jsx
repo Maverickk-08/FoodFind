@@ -25,7 +25,7 @@ export default function FavoritesDrawer({
         <div className="drawer-header">
           <div className="drawer-title-group">
             <Heart size={20} className="text-coral fill-coral" />
-            <h2>Saved Group Combos ({favorites.length})</h2>
+            <h2>Saved ({favorites.length})</h2>
           </div>
           <button className="drawer-close-btn" onClick={onClose}>
             <X size={20} />
@@ -35,8 +35,8 @@ export default function FavoritesDrawer({
         {favorites.length === 0 ? (
           <div className="drawer-empty-state">
             <UtensilsCrossed size={40} className="text-slate-300" />
-            <h3>No Saved Combos Yet</h3>
-            <p>Click the bookmark icon (❤️) on any recommended combo card to save it here for future group dinners!</p>
+            <h3>No Saved Combos</h3>
+            <p>Tap ❤️ on any combo card to save it on this device.</p>
           </div>
         ) : (
           <div className="drawer-favorites-list">

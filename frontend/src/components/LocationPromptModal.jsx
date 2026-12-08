@@ -22,10 +22,24 @@ const PRESET_HUBS = [
   { name: 'Banjara Hills', city: 'Hyderabad', lat: 17.4156, lng: 78.4357, tagline: 'Authentic Hyderabadi Haleem & Mughlai' }
 ];
 
-export default function LocationPromptModal({ onClose, onSelectLocation, currentLocationName }) {
+export default function LocationPromptModal({ onClose, onSelectLocation, currentLocationName, locationHubs = [] }) {
   const [detectingGps, setDetectingGps] = useState(false);
   const [gpsError, setGpsError] = useState('');
   const [customSearch, setCustomSearch] = useState('');
+
+  // Prefer live hubs from backend (Hyderabad-only), fallback to preset hubs if offline
+  const availableHubs = React.useMemo(() => {
+    const liveHyd = (locationHubs || [])
+      .filter(h => !h.city || h.city.toLowerCase().includes('hyder'))
+      .map(h => ({
+        name: h.name,
+        city: h.city || 'Hyderabad',
+        lat: h.latitude,
+        lng: h.longitude,
+        tagline: h.popularCuisines || h.description || 'Hyderabad Food Hub'
+      }));
+    return liveHyd.length > 0 ? liveHyd : PRESET_HUBS;
+  }, [locationHubs]);
 
   // 1. Handle Native Browser Geolocation (GPS) with true reverse geocoding
   const handleDetectGPS = () => {
@@ -44,7 +58,7 @@ export default function LocationPromptModal({ onClose, onSelectLocation, current
           const lng = position.coords.longitude;
 
           // Asynchronously reverse geocode coordinates to true neighborhood (e.g. Gowlidoddy)
-          const resolvedName = await reverseGeocode(lat, lng, PRESET_HUBS);
+          const resolvedName = await reverseGeocode(lat, lng, availableHubs);
 
           const locationData = {
             latitude: lat,
@@ -91,26 +105,20 @@ export default function LocationPromptModal({ onClose, onSelectLocation, current
     const query = customSearch.trim().toLowerCase();
     if (!query) return;
 
-    // Check if query matches any known hub
-    const match = PRESET_HUBS.find(h => 
+    const match = availableHubs.find(h => 
       h.name.toLowerCase().includes(query) || (h.tagline && h.tagline.toLowerCase().includes(query))
     );
 
-    let locationData;
-    if (match) {
-      locationData = {
-        latitude: match.lat,
-        longitude: match.lng,
-        name: match.name
-      };
-    } else {
-      // Default to KPHB coordinates with custom label
-      locationData = {
-        latitude: 17.4933,
-        longitude: 78.3914,
-        name: customSearch.trim()
-      };
+    if (!match) {
+      setGpsError("No matching Hyderabad hub found. Pick an area below or use Live GPS.");
+      return;
     }
+
+    const locationData = {
+      latitude: match.lat,
+      longitude: match.lng,
+      name: match.name
+    };
 
     localStorage.setItem('foodfind_user_location', JSON.stringify(locationData));
     onSelectLocation(locationData);
@@ -118,11 +126,11 @@ export default function LocationPromptModal({ onClose, onSelectLocation, current
   };
 
   const filteredHubs = customSearch.trim()
-    ? PRESET_HUBS.filter(h => 
+    ? availableHubs.filter(h => 
         h.name.toLowerCase().includes(customSearch.toLowerCase()) || 
-        h.tagline.toLowerCase().includes(customSearch.toLowerCase())
+        (h.tagline && h.tagline.toLowerCase().includes(customSearch.toLowerCase()))
       )
-    : PRESET_HUBS;
+    : availableHubs;
 
   return (
     <div className="modal-overlay animate-fade-in" onClick={onClose}>
@@ -133,7 +141,7 @@ export default function LocationPromptModal({ onClose, onSelectLocation, current
         <div className="location-sheet-header">
           <div className="location-sheet-title">
             <MapPin size={22} className="text-primary" />
-            <h3>{currentLocationName ? 'Select Dining Location' : 'Allow Location Access'}</h3>
+            <h3>Location</h3>
           </div>
           <button className="modal-close-btn" onClick={onClose} title="Dismiss">
             <X size={18} />

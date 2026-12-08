@@ -351,7 +351,7 @@ export default function DecisionWizard({
           className="btn-link-subtle"
           onClick={() => setShowAdvanced(!showAdvanced)}
         >
-          <span>{showAdvanced ? "Hide More Options" : "+ Cuisines & Exclusions"}</span>
+          <span>{showAdvanced ? "Hide Filters" : "+ More Filters"}</span>
           <ChevronDown size={14} className={`chevron-icon ${showAdvanced ? 'rotated' : ''}`} />
         </button>
       </div>
@@ -384,7 +384,7 @@ export default function DecisionWizard({
           {/* Avoid items */}
           <div className="filter-sub-group">
             <span className="sub-label">
-              <Ban size={13} className="inline-icon text-coral" /> Exclude Dishes (e.g. Biryani, Seafood)
+              <Ban size={13} className="inline-icon text-coral" /> Exclude Dishes
             </span>
             <div className="avoid-input-row">
               <input

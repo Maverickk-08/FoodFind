@@ -20,6 +20,14 @@ export default function DecisionRoomModal({
   onClose,
   people 
 }) {
+  const [roomId] = useState(() => {
+    let id = sessionStorage.getItem('foodfind_room_id');
+    if (!id) {
+      id = 'room-' + Math.random().toString(36).substring(2, 8);
+      sessionStorage.setItem('foodfind_room_id', id);
+    }
+    return id;
+  });
   const [voterName, setVoterName] = useState('');
   const [votedUsers, setVotedUsers] = useState([]);
   const [voteNotice, setVoteNotice] = useState('');
@@ -64,7 +72,7 @@ export default function DecisionRoomModal({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        sessionId: 'group-room-1',
+        sessionId: roomId,
         voterName: voterName.trim(),
         optionId: comboId
       })
@@ -114,14 +122,13 @@ export default function DecisionRoomModal({
             <Users size={24} className="text-primary" />
           </div>
           <div className="room-title-group">
-            <h2>Friend Dining Decision Room</h2>
-            <p>Can't agree on what to eat? Vote with your friends or let the wheel decide!</p>
+            <h2>Group Vote</h2>
           </div>
         </div>
 
         {/* Voter Identity Box */}
         <div className="voter-identity-card">
-          <label htmlFor="voter-name-input">Who is voting right now?</label>
+          <label htmlFor="voter-name-input">Your Name</label>
           <div className="voter-input-row">
             <input
               id="voter-name-input"
@@ -153,7 +160,7 @@ export default function DecisionRoomModal({
           <div className="decision-col voting-col">
             <div className="col-header">
               <Vote size={18} className="text-primary" />
-              <h3>Live Combination Poll</h3>
+              <h3>Poll</h3>
             </div>
 
             <div className="decision-options-list">
@@ -200,7 +207,7 @@ export default function DecisionRoomModal({
           <div className="decision-col roulette-col">
             <div className="col-header">
               <Dices size={18} className="text-primary" />
-              <h3>The Indecision Settle Wheel</h3>
+              <h3>Spin Wheel</h3>
             </div>
 
             <div className="wheel-action-box">
