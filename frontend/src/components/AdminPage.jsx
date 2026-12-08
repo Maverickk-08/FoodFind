@@ -58,6 +58,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
 
@@ -328,6 +329,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
       });
 
       if (res.ok) {
+        setActionError('');
         fetchData();
         fetchAnalytics();
         if (selectedRestaurant?.id === id) {
@@ -335,10 +337,10 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
         }
         if (onDataChanged) onDataChanged();
       } else {
-        alert("Failed to delete restaurant.");
+        setActionError("Failed to delete restaurant.");
       }
     } catch (err) {
-      alert("Error: " + err.message);
+      setActionError("Error: " + err.message);
     }
   };
 
@@ -431,14 +433,15 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
       });
 
       if (res.ok) {
+        setActionError('');
         fetchData();
         fetchAnalytics();
         if (onDataChanged) onDataChanged();
       } else {
-        alert("Failed to delete dish.");
+        setActionError("Failed to delete dish.");
       }
     } catch (err) {
-      alert("Error: " + err.message);
+      setActionError("Error: " + err.message);
     }
   };
 
@@ -608,6 +611,12 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
 
             {/* Main Admin Workspace Area */}
             <main className="admin-main-workspace">
+              {actionError && (
+                <div className="admin-error-banner" style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>{actionError}</span>
+                  <button type="button" onClick={() => setActionError('')} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: 700 }}>✕</button>
+                </div>
+              )}
               {/* ================= VIEW 1: ANALYTICS & OVERVIEW ================= */}
               {activeTab === 'ANALYTICS' && (
                 <div className="admin-analytics-view animate-fade-in">

@@ -43,6 +43,7 @@ export default function App() {
   const [locationHubs, setLocationHubs] = useState([]);
   const [combinations, setCombinations] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState(false);
   
   // View state: 'APP' (Customer dining app) or 'ADMIN' (Dedicated Full-Page Admin Dashboard)
   const [currentView, setCurrentView] = useState(() => {
@@ -179,13 +180,17 @@ export default function App() {
       setParams(prev => ({ ...prev, budget: numericBudget }));
     }
     setLoading(true);
+    setApiError(false);
 
     fetch(apiUrl('/api/recommendations'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(currentParams)
     })
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then(data => {
         setCombinations(data || []);
         setLoading(false);
@@ -198,6 +203,7 @@ export default function App() {
       })
       .catch(err => {
         console.error("Error fetching recommendations:", err);
+        setApiError(true);
         setLoading(false);
       });
 
@@ -445,6 +451,8 @@ export default function App() {
             onToggleFavorite={handleToggleFavorite}
             favorites={favorites}
             onResetFilters={handleResetFilters}
+            apiError={apiError}
+            onRetry={() => fetchRecommendations()}
           />
         </section>
       </main>

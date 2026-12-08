@@ -27,7 +27,9 @@ export default function CombinationList({
   onShareCombo,
   onToggleFavorite,
   favorites = [],
-  onResetFilters
+  onResetFilters,
+  apiError = false,
+  onRetry
 }) {
   if (loading) {
     return (
@@ -37,6 +39,24 @@ export default function CombinationList({
         </div>
         <h3>Computing Food Combinations...</h3>
         <p>Analyzing nearby restaurant menus, matching portions for {people} {people === 1 ? 'friend' : 'friends'} within ₹{budget}.</p>
+      </div>
+    );
+  }
+
+  if (apiError) {
+    return (
+      <div className="combo-list-state empty-state animate-fade-in">
+        <div className="empty-icon-box">
+          <RefreshCw size={34} className="text-primary" />
+        </div>
+        <h3>Could Not Reach Server</h3>
+        <p>The backend may be waking up or your connection dropped. Please try again.</p>
+        <div className="empty-action-row">
+          <button type="button" className="btn-primary" onClick={onRetry}>
+            <RefreshCw size={15} />
+            <span>Retry</span>
+          </button>
+        </div>
       </div>
     );
   }
