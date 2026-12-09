@@ -28,55 +28,48 @@ export default function DecisionRoomModal({
     }
     return id;
   });
-  const [voterName, setVoterName] = useState('');
-  const [votedUsers, setVotedUsers] = useState([]);
-  const [voteNotice, setVoteNotice] = useState('');
   const [spinning, setSpinning] = useState(false);
   const [selectedWinner, setSelectedWinner] = useState(null);
 
-  // Available options for group decision (either user-voted combos or top candidate recommendations)
+  // Available options for group decision (either shortlisted combos or top candidate recommendations)
   const optionsToDecide = votedCombos.length > 0 
     ? votedCombos 
     : combinations.slice(0, 5);
 
-  const normalizedVoter = voterName.trim().toLowerCase();
-  const hasCurrentUserVoted = normalizedVoter && votedUsers.includes(normalizedVoter);
-
-  const handleVote = (comboId) => {
-    if (!normalizedVoter) {
-      setVoteNotice("Please enter your name first!");
-      return;
-    }
-    if (votedUsers.includes(normalizedVoter)) {
-      setVoteNotice(`${voterName.trim()} has already voted! Only 1 vote per person.`);
-      return;
-    }
-    setVoteNotice('');
-    setVotedUsers(prev => [...prev, normalizedVoter]);
-
+  const handleAdjustVote = (comboId, delta) => {
     setVotedCombos(prev => {
       const existing = prev.find(c => c.id === comboId);
       if (existing) {
-        return prev.map(c => c.id === comboId ? { ...c, votes: (c.votes || 0) + 1 } : c);
-      } else {
+        return prev.map(c => c.id === comboId ? { ...c, votes: Math.max(0, (c.votes || 0) + delta) } : c);
+      } else if (delta > 0) {
         const fullCombo = combinations.find(c => c.id === comboId);
         if (fullCombo) {
           return [...prev, { ...fullCombo, votes: 1 }];
         }
-        return prev;
       }
+      return prev;
     });
 
-    // Also call backend vote API
-    fetch(apiUrl('/api/decisions/vote'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sessionId: roomId,
-        voterName: voterName.trim(),
-        optionId: comboId
-      })
-    }).catch(err => console.error("Vote error:", err));
+    if (delta > 0) {
+      fetch(apiUrl('/api/decisions/vote'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: roomId,
+          voterName: 'group-tap',
+          optionId: comboId
+        })
+      }).catch(() => {});
+    }
+  };
+
+  const handleSendPollToWhatsApp = () => {
+    if (optionsToDecide.length === 0) return;
+    const lines = optionsToDecide.map((c, idx) =>
+      `${idx + 1}. ${c.restaurantName} — ₹${c.totalPrice} (${c.items.map(i => `${i.quantity}x ${i.name}`).join(', ')})`
+    );
+    const text = `FoodFind Group Poll — Reply with your number!\n\n${lines.join('\n')}`;
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   const handleSpinRoulette = () => {
@@ -126,32 +119,20 @@ export default function DecisionRoomModal({
           </div>
         </div>
 
-        {/* Voter Identity Box */}
-        <div className="voter-identity-card">
-          <label htmlFor="voter-name-input">Your Name</label>
-          <div className="voter-input-row">
-            <input
-              id="voter-name-input"
-              type="text"
-              placeholder="Enter your name (e.g. Rahul, Sneha, Alex)..."
-              value={voterName}
-              onChange={(e) => {
-                setVoterName(e.target.value);
-                setVoteNotice('');
-              }}
-              className="voter-input"
-            />
-          </div>
-          {voteNotice && (
-            <p className="voter-notice-text" style={{ color: '#dc2626', fontSize: '0.8rem', fontWeight: 600, marginTop: '0.4rem' }}>
-              {voteNotice}
-            </p>
-          )}
-          {hasCurrentUserVoted && !voteNotice && (
-            <p className="voter-notice-text" style={{ color: '#059669', fontSize: '0.8rem', fontWeight: 600, marginTop: '0.4rem' }}>
-              ✓ {voterName.trim()} already voted. Enter another friend&apos;s name to cast their vote.
-            </p>
-          )}
+        {/* Quick WhatsApp Poll Action */}
+        <div className="voter-identity-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.84rem', color: '#475569', fontWeight: 600 }}>
+            Tap +1 for hands raised, or send this poll to your WhatsApp group:
+          </span>
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            onClick={handleSendPollToWhatsApp}
+            disabled={optionsToDecide.length === 0}
+          >
+            <Share2 size={14} />
+            <span>Send Poll to WhatsApp</span>
+          </button>
         </div>
 
         {/* Decision Tools Split: Voting vs Spin Wheel */}
@@ -188,14 +169,24 @@ export default function DecisionRoomModal({
                         <span className="vote-num">{votes}</span>
                         <span className="vote-label">Votes</span>
                       </div>
-                      <button
-                        type="button"
-                        className="btn-vote-submit"
-                        onClick={() => handleVote(combo.id)}
-                        disabled={!voterName.trim()}
-                      >
-                        Vote +1
-                      </button>
+                      <div style={{ display: 'flex', gap: '0.35rem' }}>
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          onClick={() => handleAdjustVote(combo.id, -1)}
+                          disabled={votes <= 0}
+                          aria-label={`Remove vote for ${combo.restaurantName}`}
+                        >
+                          -1
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-vote-submit"
+                          onClick={() => handleAdjustVote(combo.id, 1)}
+                        >
+                          Vote +1
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );

@@ -133,3 +133,42 @@ export async function reverseGeocode(lat, lng, fallbackHubs = []) {
   // 5. Ultimate clean fallback
   return `Live GPS (${lat.toFixed(3)}°, ${lng.toFixed(3)}°)`;
 }
+
+export async function forwardGeocode(query) {
+  const trimmed = (query || '').trim();
+  if (!trimmed) return null;
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4500);
+    const searchQuery = /hyderabad/i.test(trimmed) ? trimmed : `${trimmed}, Hyderabad, India`;
+
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(searchQuery)}`,
+      {
+        headers: { 'Accept': 'application/json' },
+        signal: controller.signal
+      }
+    );
+    clearTimeout(timeoutId);
+
+    if (res.ok) {
+      const results = await res.json();
+      if (Array.isArray(results) && results.length > 0) {
+        const hit = results[0];
+        const lat = parseFloat(hit.lat);
+        const lng = parseFloat(hit.lon);
+        if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+          return {
+            latitude: lat,
+            longitude: lng,
+            name: `${trimmed}, Hyderabad`
+          };
+        }
+      }
+    }
+  } catch (e) {
+    // Network or timeout
+  }
+  return null;
+}

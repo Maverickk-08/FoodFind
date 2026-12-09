@@ -8,7 +8,7 @@ import {
   AlertCircle,
   Building2
 } from 'lucide-react';
-import { reverseGeocode } from '../utils/geoUtils.js';
+import { reverseGeocode, forwardGeocode } from '../utils/geoUtils.js';
 
 // Hyderabad Food Hubs & Localities
 const PRESET_HUBS = [
@@ -24,6 +24,7 @@ const PRESET_HUBS = [
 
 export default function LocationPromptModal({ onClose, onSelectLocation, currentLocationName, locationHubs = [] }) {
   const [detectingGps, setDetectingGps] = useState(false);
+  const [searchingArea, setSearchingArea] = useState(false);
   const [gpsError, setGpsError] = useState('');
   const [customSearch, setCustomSearch] = useState('');
 
@@ -99,29 +100,41 @@ export default function LocationPromptModal({ onClose, onSelectLocation, current
     onClose();
   };
 
-  // 3. Handle Custom Area Search
-  const handleCustomSubmit = (e) => {
+  // 3. Handle Custom Area Search (hub match first, then forward-geocode any locality X)
+  const handleCustomSubmit = async (e) => {
     e.preventDefault();
-    const query = customSearch.trim().toLowerCase();
+    const rawQuery = customSearch.trim();
+    const query = rawQuery.toLowerCase();
     if (!query) return;
 
+    setGpsError('');
     const match = availableHubs.find(h => 
       h.name.toLowerCase().includes(query) || (h.tagline && h.tagline.toLowerCase().includes(query))
     );
 
-    if (!match) {
-      setGpsError("No matching Hyderabad hub found. Pick an area below or use Live GPS.");
+    if (match) {
+      const locationData = {
+        latitude: match.lat,
+        longitude: match.lng,
+        name: match.name
+      };
+      localStorage.setItem('foodfind_user_location', JSON.stringify(locationData));
+      onSelectLocation(locationData);
+      onClose();
       return;
     }
 
-    const locationData = {
-      latitude: match.lat,
-      longitude: match.lng,
-      name: match.name
-    };
+    setSearchingArea(true);
+    const geocoded = await forwardGeocode(rawQuery);
+    setSearchingArea(false);
 
-    localStorage.setItem('foodfind_user_location', JSON.stringify(locationData));
-    onSelectLocation(locationData);
+    if (!geocoded) {
+      setGpsError("Area not found. Pick a hub below or use Live GPS.");
+      return;
+    }
+
+    localStorage.setItem('foodfind_user_location', JSON.stringify(geocoded));
+    onSelectLocation(geocoded);
     onClose();
   };
 
@@ -192,8 +205,8 @@ export default function LocationPromptModal({ onClose, onSelectLocation, current
             className="location-search-input"
           />
           {customSearch && (
-            <button type="submit" className="btn-set-text">
-              Set
+            <button type="submit" className="btn-set-text" disabled={searchingArea}>
+              {searchingArea ? '...' : 'Set'}
             </button>
           )}
         </form>

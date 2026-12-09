@@ -7,21 +7,17 @@ import {
   Leaf, 
   Ban, 
   ChevronDown,
-  Navigation,
   Utensils
 } from 'lucide-react';
-import { reverseGeocode } from '../utils/geoUtils.js';
 
 export default function DecisionWizard({
   params,
   setParams,
-  locationHubs,
   onFetchRecommendations,
   loading
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [avoidInput, setAvoidInput] = useState('');
-  const [gpsError, setGpsError] = useState('');
   const [isViewingResults, setIsViewingResults] = useState(false);
 
   useEffect(() => {
@@ -60,52 +56,6 @@ export default function DecisionWizard({
   const handlePeopleChange = (newCount) => {
     if (newCount >= 1 && newCount <= 12) {
       setParams(prev => ({ ...prev, people: newCount }));
-    }
-  };
-
-  const handleLocationHubSelect = (e) => {
-    const hubId = e.target.value;
-    const selectedHub = locationHubs.find(h => h.id.toString() === hubId);
-    if (selectedHub) {
-      setParams(prev => ({
-        ...prev,
-        latitude: selectedHub.latitude,
-        longitude: selectedHub.longitude,
-        targetLocationName: selectedHub.name
-      }));
-      localStorage.setItem('foodfind_user_location', JSON.stringify({
-        latitude: selectedHub.latitude,
-        longitude: selectedHub.longitude,
-        name: selectedHub.name
-      }));
-    }
-  };
-
-  const handleDetectLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          const resolvedName = await reverseGeocode(lat, lng, locationHubs);
-          setParams(prev => ({
-            ...prev,
-            latitude: lat,
-            longitude: lng,
-            targetLocationName: resolvedName
-          }));
-          localStorage.setItem('foodfind_user_location', JSON.stringify({
-            latitude: lat,
-            longitude: lng,
-            name: resolvedName
-          }));
-          setGpsError('');
-        },
-        () => {
-          setGpsError("GPS unavailable — select an area from the dropdown.");
-        },
-        { timeout: 10000, enableHighAccuracy: true }
-      );
     }
   };
 
@@ -246,46 +196,15 @@ export default function DecisionWizard({
           </div>
         </div>
 
-        {/* 3. Location & Radius */}
+        {/* 3. Search Radius */}
         <div className="form-group-box compact-box">
           <div className="compact-header-row">
             <label className="form-label compact-label">
               <MapPin size={15} className="form-label-icon" />
-              <span>Location & Radius</span>
+              <span>Search Radius</span>
             </label>
-            <span className="radius-val">{params.radiusKm} km radius</span>
+            <span className="radius-val">{params.radiusKm} km</span>
           </div>
-
-          <div className="location-select-row">
-            <select
-              id="location-hub-select"
-              className="form-select location-dropdown"
-              onChange={handleLocationHubSelect}
-              value={locationHubs.find(h => h.latitude === params.latitude && h.longitude === params.longitude)?.id || ""}
-            >
-              <option value="" disabled>Select Food Hub</option>
-              {locationHubs.map(hub => (
-                <option key={hub.id} value={hub.id}>
-                  {hub.name}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              className="btn-gps"
-              onClick={handleDetectLocation}
-              title="Detect live GPS"
-            >
-              <Navigation size={14} />
-              <span>Use My GPS</span>
-            </button>
-          </div>
-          {gpsError && (
-            <p style={{ color: '#dc2626', fontSize: '0.78rem', fontWeight: 600, margin: '0.35rem 0 0' }}>
-              {gpsError}
-            </p>
-          )}
 
           {/* Radius Slider */}
           <div className="radius-slider-group compact-slider">

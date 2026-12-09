@@ -131,8 +131,13 @@ describe('Customer-facing inputs and interactive workflows', () => {
     expect(screen.getByText('₹67')).toBeInTheDocument();
     expect(screen.getByText('₹317')).toBeInTheDocument();
 
-    // Update UPI ID input
+    // Invalid UPI ID shows validation error and does not generate QR
     const upiInput = screen.getByLabelText(/UPI ID/i);
+    await user.clear(upiInput);
+    await user.type(upiInput, 'invalid-upi');
+    expect(screen.getByText(/e\.g\. name@okaxis/i)).toBeInTheDocument();
+
+    // Valid UPI ID generates QR
     await user.clear(upiInput);
     await user.type(upiInput, 'rahul@okaxis');
 
@@ -175,7 +180,7 @@ describe('Customer-facing inputs and interactive workflows', () => {
     }));
   });
 
-  it('DecisionRoomModal enforces entering voter name and 1 vote per person', async () => {
+  it('DecisionRoomModal allows quick +1 and -1 hand-count voting without requiring name entry', async () => {
     const user = userEvent.setup();
     function RoomHarness() {
       const [voted, setVoted] = useState([]);
@@ -193,21 +198,13 @@ describe('Customer-facing inputs and interactive workflows', () => {
     render(<RoomHarness />);
 
     const voteBtn = screen.getByRole('button', { name: /Vote \+1/i });
-    // Vote button is disabled until voter enters a name
-    expect(voteBtn).toBeDisabled();
-
-    // Enter name and cast vote
-    const voterInput = screen.getByLabelText(/Your Name/i);
-    await user.type(voterInput, 'Rahul');
     expect(voteBtn).toBeEnabled();
     await user.click(voteBtn);
-    expect(document.querySelector('.vote-num').textContent).toBe('1');
+    await user.click(voteBtn);
+    expect(document.querySelector('.vote-num').textContent).toBe('2');
 
-    // Same user cannot vote twice (even with different case)
-    await user.clear(voterInput);
-    await user.type(voterInput, 'rahul');
-    expect(screen.getByText(/already voted/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Vote \+1/i }));
+    const minusBtn = screen.getByRole('button', { name: /Remove vote/i });
+    await user.click(minusBtn);
     expect(document.querySelector('.vote-num').textContent).toBe('1');
   });
 

@@ -450,6 +450,17 @@ export default function App() {
             onToggleFavorite={handleToggleFavorite}
             favorites={favorites}
             votedCombos={votedCombos}
+            foodType={params.foodType}
+            onTryBudget={(newBudget) => {
+              const updated = { ...params, budget: newBudget, isPerPersonBudget: false };
+              setParams(updated);
+              fetchRecommendations(updated);
+            }}
+            onClearDiet={() => {
+              const updated = { ...params, foodType: null };
+              setParams(updated);
+              fetchRecommendations(updated);
+            }}
             onResetFilters={handleResetFilters}
             apiError={apiError}
             onRetry={() => fetchRecommendations()}

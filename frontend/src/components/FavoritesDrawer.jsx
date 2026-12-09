@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, 
   Heart, 
@@ -7,7 +7,8 @@ import {
   Users, 
   IndianRupee, 
   Star, 
-  UtensilsCrossed 
+  UtensilsCrossed,
+  Clock
 } from 'lucide-react';
 
 export default function FavoritesDrawer({
@@ -17,6 +18,25 @@ export default function FavoritesDrawer({
   onRemoveFavorite,
   onSelectFavorite
 }) {
+  const [activeTab, setActiveTab] = useState('SAVED'); // 'SAVED' | 'HISTORY'
+  const [visitHistory, setVisitHistory] = useState([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    try {
+      const saved = localStorage.getItem('foodfind_visit_history');
+      setVisitHistory(saved ? JSON.parse(saved) : []);
+    } catch (e) {
+      setVisitHistory([]);
+    }
+  }, [isOpen]);
+
+  const handleRemoveVisit = (id) => {
+    const updated = visitHistory.filter(v => v.id !== id);
+    setVisitHistory(updated);
+    localStorage.setItem('foodfind_visit_history', JSON.stringify(updated));
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -24,15 +44,74 @@ export default function FavoritesDrawer({
       <div className="drawer-panel" onClick={e => e.stopPropagation()}>
         <div className="drawer-header">
           <div className="drawer-title-group">
-            <Heart size={20} className="text-coral fill-coral" />
-            <h2>Saved ({favorites.length})</h2>
+            {activeTab === 'SAVED' ? (
+              <Heart size={20} className="text-coral fill-coral" />
+            ) : (
+              <Clock size={20} className="text-primary" />
+            )}
+            <h2>{activeTab === 'SAVED' ? `Saved (${favorites.length})` : `History (${visitHistory.length})`}</h2>
           </div>
           <button className="drawer-close-btn" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
 
-        {favorites.length === 0 ? (
+        <div className="drawer-tabs-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '0.85rem' }}>
+          <button
+            type="button"
+            className={`split-tab-btn ${activeTab === 'SAVED' ? 'active' : ''}`}
+            onClick={() => setActiveTab('SAVED')}
+          >
+            Saved ({favorites.length})
+          </button>
+          <button
+            type="button"
+            className={`split-tab-btn ${activeTab === 'HISTORY' ? 'active' : ''}`}
+            onClick={() => setActiveTab('HISTORY')}
+          >
+            History ({visitHistory.length})
+          </button>
+        </div>
+
+        {activeTab === 'HISTORY' ? (
+          visitHistory.length === 0 ? (
+            <div className="drawer-empty-state">
+              <Clock size={40} className="text-slate-300" />
+              <h3>No Visit History</h3>
+              <p>Use "Save Visit" in Split Bill to record what your group ordered and paid.</p>
+            </div>
+          ) : (
+            <div className="drawer-favorites-list">
+              {visitHistory.map((visit) => (
+                <div key={visit.id} className="drawer-fav-card">
+                  <div className="fav-card-header">
+                    <div className="fav-title-group">
+                      <strong className="fav-rest-name">{visit.restaurantName}</strong>
+                      <span className="fav-rating-pill">{visit.date}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-delete-fav"
+                      onClick={() => handleRemoveVisit(visit.id)}
+                      title="Remove visit"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  <p className="fav-items-summary">{visit.itemsSummary}</p>
+                  <div className="fav-card-footer">
+                    <span className="fav-meta-badge">
+                      <Users size={12} /> {visit.people}
+                    </span>
+                    <span className="fav-meta-badge price">
+                      <IndianRupee size={12} /> Paid ₹{visit.totalBill}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        ) : favorites.length === 0 ? (
           <div className="drawer-empty-state">
             <UtensilsCrossed size={40} className="text-slate-300" />
             <h3>No Saved Combos</h3>

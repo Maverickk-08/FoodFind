@@ -13,24 +13,31 @@ import {
 } from 'lucide-react';
 import QRCode from 'qrcode';
 
+const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+
 export default function BillSplitterModal({ combo, people, onClose }) {
   const [splitMode, setSplitMode] = useState('EQUAL'); // 'EQUAL' or 'DIETARY'
+  const [qrDietRole, setQrDietRole] = useState('NON_VEG'); // 'VEG' or 'NON_VEG'
+  const [actualBill, setActualBill] = useState(() => String(combo.totalPrice || 0));
   const [upiId, setUpiId] = useState('');
   const [copied, setCopied] = useState(false);
+  const [savedVisit, setSavedVisit] = useState(false);
   const [vegCount, setVegCount] = useState(1);
   const [nonVegCount, setNonVegCount] = useState(Math.max(1, people - 1));
   const canvasRef = useRef(null);
 
-  const totalBill = combo.totalPrice || 0;
+  const estimatedBill = combo.totalPrice || 0;
+  const totalBill = Math.max(0, Number(actualBill) || 0);
+  const scaleFactor = estimatedBill > 0 ? totalBill / estimatedBill : 1;
 
-  // Calculate Dietary Split Breakdown
-  const vegItemsTotal = combo.items
+  // Calculate Dietary Split Breakdown (scaled if user enters actual restaurant bill with GST/extras)
+  const vegItemsTotal = (combo.items
     ?.filter(i => i.foodType === 'VEG')
-    .reduce((sum, i) => sum + (i.pricePerUnit * i.quantity), 0) || 0;
+    .reduce((sum, i) => sum + (i.pricePerUnit * i.quantity), 0) || 0) * scaleFactor;
 
-  const nonVegItemsTotal = combo.items
+  const nonVegItemsTotal = (combo.items
     ?.filter(i => i.foodType === 'NON_VEG' || i.foodType === 'EGGETARIAN')
-    .reduce((sum, i) => sum + (i.pricePerUnit * i.quantity), 0) || 0;
+    .reduce((sum, i) => sum + (i.pricePerUnit * i.quantity), 0) || 0) * scaleFactor;
 
   const totalEaters = vegCount + nonVegCount;
   
@@ -42,14 +49,22 @@ export default function BillSplitterModal({ combo, people, onClose }) {
     : 0;
 
   const equalShare = people > 0 ? (totalBill / people).toFixed(0) : 0;
-  const activeShareAmount = splitMode === 'EQUAL' ? equalShare : perNonVegShare;
+  const activeShareAmount = splitMode === 'EQUAL'
+    ? equalShare
+    : (qrDietRole === 'VEG' ? perVegShare : perNonVegShare);
 
-  // Generate UPI Payment URI: upi://pay?pa=...&pn=FoodFind&am=...&cu=INR
-  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=FoodFind%20Dining&am=${activeShareAmount}&cu=INR&tn=${encodeURIComponent(`FoodFind - ${combo.restaurantName}`)}`;
+  const trimmedUpi = upiId.trim();
+  const isUpiValid = UPI_REGEX.test(trimmedUpi);
+  const showUpiError = trimmedUpi.length > 0 && !isUpiValid;
 
-  // Render QR Code onto Canvas
+  const buildUpiUri = (amount) =>
+    `upi://pay?pa=${encodeURIComponent(trimmedUpi)}&pn=FoodFind%20Dining&am=${amount}&cu=INR&tn=${encodeURIComponent(`FoodFind - ${combo.restaurantName}`)}`;
+
+  const upiUri = buildUpiUri(activeShareAmount);
+
+  // Render QR Code onto Canvas only when UPI ID is valid
   useEffect(() => {
-    if (canvasRef.current) {
+    if (canvasRef.current && isUpiValid) {
       QRCode.toCanvas(canvasRef.current, upiUri, {
         width: 180,
         margin: 2,
@@ -61,20 +76,43 @@ export default function BillSplitterModal({ combo, people, onClose }) {
         if (err) console.error("QR Code generation error:", err);
       });
     }
-  }, [upiUri]);
+  }, [upiUri, isUpiValid]);
 
   const handleCopyLink = () => {
+    if (!isUpiValid) return;
     navigator.clipboard.writeText(upiUri);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleWhatsAppShare = () => {
+    const equalUpiLine = isUpiValid ? `\n\nPay via UPI: ${buildUpiUri(equalShare)}` : '';
+    const dietaryUpiLines = isUpiValid
+      ? `\n\nPay Veg (₹${perVegShare}): ${buildUpiUri(perVegShare)}\nPay Non-Veg (₹${perNonVegShare}): ${buildUpiUri(perNonVegShare)}`
+      : '';
+
     const text = splitMode === 'EQUAL'
-      ? `🍽️ *FoodFind Bill Split: ${combo.restaurantName}*\nTotal Bill: ₹${totalBill}\nEqual Split (${people} friends): *₹${equalShare} per person*\n\n📲 Pay via UPI: ${upiUri}`
-      : `🍽️ *FoodFind Itemized Split: ${combo.restaurantName}*\nTotal Bill: ₹${totalBill}\n🟢 Veg Friends (${vegCount}): *₹${perVegShare} each*\n🔴 Non-Veg Friends (${nonVegCount}): *₹${perNonVegShare} each*\n\n📲 Pay via UPI: ${upiUri}`;
+      ? `FoodFind Bill Split — ${combo.restaurantName}\nTotal Bill: ₹${totalBill}\nEqual Split (${people} friends): ₹${equalShare}/head${equalUpiLine}`
+      : `FoodFind Bill Split — ${combo.restaurantName}\nTotal Bill: ₹${totalBill}\nVeg (${vegCount}): ₹${perVegShare}/head\nNon-Veg (${nonVegCount}): ₹${perNonVegShare}/head${dietaryUpiLines}`;
 
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
+  };
+
+  const handleSaveVisit = () => {
+    try {
+      const existing = JSON.parse(localStorage.getItem('foodfind_visit_history') || '[]');
+      const entry = {
+        id: `visit-${Date.now()}`,
+        restaurantName: combo.restaurantName,
+        date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+        people,
+        totalBill,
+        itemsSummary: combo.items?.map(i => `${i.quantity}x ${i.name}`).join(', ') || ''
+      };
+      localStorage.setItem('foodfind_visit_history', JSON.stringify([entry, ...existing].slice(0, 30)));
+      setSavedVisit(true);
+      setTimeout(() => setSavedVisit(false), 2500);
+    } catch (e) {}
   };
 
   return (
@@ -89,10 +127,26 @@ export default function BillSplitterModal({ combo, people, onClose }) {
           <div className="splitter-icon-box">
             <Split size={24} className="text-primary" />
           </div>
-          <div>
+          <div style={{ flex: 1 }}>
             <h2>Split Bill</h2>
-            <p>{combo.restaurantName} • ₹{totalBill}</p>
+            <p>{combo.restaurantName}</p>
           </div>
+        </div>
+
+        {/* Editable Actual Restaurant Bill */}
+        <div className="upi-config-bar" style={{ marginBottom: '0.75rem' }}>
+          <label htmlFor="actual-bill-input">
+            <IndianRupee size={14} /> Actual Bill (₹):
+          </label>
+          <input
+            id="actual-bill-input"
+            type="number"
+            min="0"
+            className="upi-input"
+            value={actualBill}
+            onChange={(e) => setActualBill(e.target.value)}
+            placeholder="Enter final restaurant bill"
+          />
         </div>
 
         {/* Split Mode Tabs */}
@@ -183,19 +237,43 @@ export default function BillSplitterModal({ combo, people, onClose }) {
               onChange={(e) => setUpiId(e.target.value)}
               placeholder="yourname@upi"
             />
+            {showUpiError && (
+              <span style={{ color: '#dc2626', fontSize: '0.76rem', fontWeight: 600 }}>
+                Enter a valid UPI ID (e.g. name@okaxis)
+              </span>
+            )}
           </div>
+
+          {splitMode === 'DIETARY' && (
+            <div className="drawer-tabs-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', margin: '0.65rem 0' }}>
+              <button
+                type="button"
+                className={`split-tab-btn ${qrDietRole === 'VEG' ? 'active' : ''}`}
+                onClick={() => setQrDietRole('VEG')}
+              >
+                🟢 Veg QR (₹{perVegShare})
+              </button>
+              <button
+                type="button"
+                className={`split-tab-btn ${qrDietRole === 'NON_VEG' ? 'active' : ''}`}
+                onClick={() => setQrDietRole('NON_VEG')}
+              >
+                🔴 Non-Veg QR (₹{perNonVegShare})
+              </button>
+            </div>
+          )}
 
           <div className="qr-and-actions-row">
             {/* QR Canvas */}
             <div className="qr-box">
-              {upiId.trim() ? (
+              {isUpiValid ? (
                 <>
                   <canvas ref={canvasRef} />
-                  <span className="qr-scan-label">Scan with any UPI app</span>
+                  <span className="qr-scan-label">Scan with any UPI app (₹{activeShareAmount})</span>
                 </>
               ) : (
                 <span className="qr-scan-label" style={{ padding: '1.25rem 0.75rem', textAlign: 'center' }}>
-                  Enter your UPI ID above to generate QR
+                  Enter a valid UPI ID above to generate QR
                 </span>
               )}
             </div>
@@ -215,9 +293,19 @@ export default function BillSplitterModal({ combo, people, onClose }) {
                 type="button"
                 className="btn-secondary btn-action-upi"
                 onClick={handleCopyLink}
+                disabled={!isUpiValid}
               >
                 {copied ? <Check size={16} className="text-success" /> : <Copy size={16} />}
                 <span>{copied ? "Copied!" : "Copy UPI Link"}</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-secondary btn-action-upi"
+                onClick={handleSaveVisit}
+              >
+                <Check size={16} className={savedVisit ? 'text-success' : ''} />
+                <span>{savedVisit ? "Saved to History ✓" : "Save Visit"}</span>
               </button>
 
               <div className="upi-app-badges">

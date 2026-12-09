@@ -28,6 +28,9 @@ export default function CombinationList({
   onToggleFavorite,
   favorites = [],
   votedCombos = [],
+  foodType = null,
+  onTryBudget,
+  onClearDiet,
   onResetFilters,
   apiError = false,
   onRetry
@@ -75,15 +78,25 @@ export default function CombinationList({
           FoodFind is currently active in <strong>Hyderabad</strong> (Gowlidoddi, Gachibowli, Hitec City, Madhapur, KPHB). We are expanding to new neighborhoods soon.
         </p>
 
-        <div className="unserved-city-picker">
+        <div className="unserved-city-picker" style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn-primary unserved-action-btn"
             onClick={onOpenLocationPrompt}
           >
             <MapPin size={17} />
-            <span>Choose a Hyderabad Dining Hub</span>
+            <span>Choose Area</span>
           </button>
+          {nearbyStats?.nearestRestaurant && (
+            <button
+              type="button"
+              className="btn-secondary unserved-action-btn"
+              onClick={() => onSwitchToCityHub && onSwitchToCityHub()}
+            >
+              <Navigation size={15} />
+              <span>Jump to Nearest Area</span>
+            </button>
+          )}
         </div>
       </div>
     );
@@ -150,6 +163,16 @@ export default function CombinationList({
           </ul>
         </div>
         <div className="empty-action-row">
+          {onTryBudget && (
+            <button type="button" className="btn-primary" onClick={() => onTryBudget(budget + 200)}>
+              Try ₹{budget + 200}
+            </button>
+          )}
+          {foodType && onClearDiet && (
+            <button type="button" className="btn-secondary" onClick={onClearDiet}>
+              Include All Diets
+            </button>
+          )}
           <button type="button" className="btn-secondary" onClick={onResetFilters}>
             Reset Constraints
           </button>
