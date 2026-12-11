@@ -96,86 +96,44 @@ export default function MenuScannerModal({
     });
   };
 
-  // 1. Scan Menu Photo with Gemini 1.5 Flash Vision
+  // 1. Scan Menu Photo via authenticated backend Gemini proxy
   const handleScanMenuImage = async () => {
     if (!imageFile && !imagePreview) {
       setErrorMessage("Please select or upload an image of the menu first.");
       return;
     }
 
-    const key = geminiApiKey.trim();
-    if (!key) {
-      setShowKeyConfig(true);
-      setErrorMessage("Please enter your free Google Gemini API key to scan menu photos with AI Vision.");
-      return;
-    }
-
     setIsProcessing(true);
-    setStatusMessage("Scanning menu with Gemini 1.5 Flash Vision AI...");
+    setStatusMessage("Scanning menu with Gemini Vision AI...");
     setErrorMessage('');
 
     try {
       const base64Data = imageFile ? await fileToBase64(imageFile) : imagePreview.split(',')[1];
       const mimeType = imageFile?.type || 'image/jpeg';
+      const token = localStorage.getItem('foodfind_admin_token') || '';
 
-      const prompt = `You are an expert restaurant menu digitizer. 
-Examine this restaurant menu card image and extract ALL dishes, beverages, and items.
-For every item, determine:
-- "name": The clean dish title (e.g. "Chicken Dum Biryani", "Paneer 65")
-- "description": A brief description or ingredients if mentioned, otherwise a short appetizing summary.
-- "price": The exact numerical price in INR (e.g. 260). If multiple sizes exist (Half/Full), extract as separate items or pick the standard/full price.
-- "foodType": STRICTLY one of "VEG", "NON_VEG", or "EGGETARIAN". (Check for green/red symbols or words like chicken, mutton, fish, prawn, paneer, egg).
-- "category": STRICTLY one of "STARTER", "MAIN", "QUICK_BITE", "DESSERT", "BEVERAGE", or "COMBO_PACK".
-- "servingCapacity": Estimated number of people this single portion serves (e.g. 1.5 for biryanis/curries, 1.0 for starters/rolls, 0.5 for desserts, 0.25 for tea/beverages).
-- "spiceLevel": STRICTLY one of "MILD", "MEDIUM", "SPICY", or "EXTRA_SPICY".
-- "isSignature": boolean, true if marked as chef special or popular.
+      const response = await fetch(apiUrl('/api/admin/importer/scan-image'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Token': token
+        },
+        body: JSON.stringify({
+          imageBase64: base64Data,
+          mimeType,
+          ...(geminiApiKey.trim() ? { apiKey: geminiApiKey.trim() } : {})
+        })
+      });
 
-Return ONLY a raw valid JSON array of objects without markdown formatting or backticks. Example:
-[
-  { "name": "Chicken Biryani", "description": "Fragrant basmati rice", "price": 260, "foodType": "NON_VEG", "category": "MAIN", "servingCapacity": 1.5, "spiceLevel": "SPICY", "isSignature": true }
-]`;
-
-      const requestBody = {
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: mimeType,
-                  data: base64Data
-                }
-              }
-            ]
-          }
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          topP: 0.95
-        }
-      };
-
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(requestBody)
-        }
-      );
-
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error?.message || `Gemini API returned HTTP ${response.status}`);
+        if (data.error?.toLowerCase().includes('gemini api key')) {
+          setShowKeyConfig(true);
+        }
+        throw new Error(data.error || `Server returned HTTP ${response.status}`);
       }
 
-      const data = await response.json();
-      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      
-      // Clean up markdown code fences if model returned them
-      const cleanJson = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-      const items = JSON.parse(cleanJson);
-
+      const items = data.items || [];
       if (!Array.isArray(items) || items.length === 0) {
         throw new Error("Could not detect any food items in this image. Please ensure the menu text and prices are legible.");
       }
@@ -186,7 +144,7 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
       setStatusMessage(`✨ Successfully extracted ${normalized.length} menu items from image!`);
     } catch (err) {
       console.error("AI Menu Scan Error:", err);
-      setErrorMessage(err.message || "Failed to scan menu image with AI. Please check your API key.");
+      setErrorMessage(err.message || "Failed to scan menu image with AI.");
     } finally {
       setIsProcessing(false);
     }
@@ -525,7 +483,7 @@ Return ONLY a raw valid JSON array of objects without markdown formatting or bac
                 <div className="gemini-key-pill">
                   <div className="gemini-key-info">
                     <Key size={14} className="text-amber-400" />
-                    <span>Gemini Vision AI: {geminiApiKey ? '✅ Key Configured' : '⚠️ Free Key Needed'}</span>
+                    <span>Gemini Vision AI: {geminiApiKey ? 'Custom Key Set' : 'Using Server Key'}</span>
                   </div>
                   <button 
                     type="button" 

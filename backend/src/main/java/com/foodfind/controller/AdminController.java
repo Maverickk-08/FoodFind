@@ -173,4 +173,31 @@ public class AdminController {
                 "message", "Parsed " + parsed.size() + " items from text."
         ));
     }
+
+    @PostMapping("/importer/scan-image")
+    public ResponseEntity<?> scanMenuImage(
+            @RequestHeader(value = "X-Admin-Token", required = false) String token,
+            @RequestBody Map<String, String> req) {
+        if (!adminService.isValidToken(token)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized access."));
+        }
+        try {
+            List<MenuItemDto> items = adminService.scanMenuImageWithGemini(
+                    req.get("imageBase64"),
+                    req.get("mimeType"),
+                    req.get("apiKey")
+            );
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "count", items.size(),
+                    "items", items,
+                    "message", "Extracted " + items.size() + " items from menu image."
+            ));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Failed to scan menu image: " + e.getMessage()));
+        }
+    }
 }

@@ -46,6 +46,9 @@ public class AdminService {
     @Value("${admin.password}")
     private String adminPasswordRaw;
 
+    @Value("${gemini.api.key:}")
+    private String geminiApiKey;
+
     // Resolved at startup: always stored as a BCrypt hash in memory
     private String adminPasswordHash;
 
@@ -591,5 +594,79 @@ public class AdminService {
                 m.getTags(),
                 m.getImageUrl()
         );
+    }
+
+    public List<MenuItemDto> scanMenuImageWithGemini(String imageBase64, String mimeType, String overrideApiKey) throws Exception {
+        String key = (overrideApiKey != null && !overrideApiKey.isBlank()) ? overrideApiKey.trim() : geminiApiKey;
+        if (key == null || key.isBlank()) {
+            throw new IllegalStateException("Gemini API key not configured on server. Set GEMINI_API_KEY on Render or paste a custom key.");
+        }
+        if (imageBase64 == null || imageBase64.isBlank()) {
+            throw new IllegalArgumentException("Menu image data is required.");
+        }
+
+        String resolvedMime = (mimeType != null && !mimeType.isBlank()) ? mimeType : "image/jpeg";
+        String prompt = """
+                You are an expert restaurant menu digitizer.
+                Examine this restaurant menu card image and extract ALL dishes, beverages, and items.
+                For every item, determine:
+                - "name": The clean dish title (e.g. "Chicken Dum Biryani", "Paneer 65")
+                - "description": A brief description or ingredients if mentioned, otherwise a short appetizing summary.
+                - "price": The exact numerical price in INR (e.g. 260). If multiple sizes exist (Half/Full), extract as separate items or pick the standard/full price.
+                - "foodType": STRICTLY one of "VEG", "NON_VEG", or "EGGETARIAN".
+                - "category": STRICTLY one of "STARTER", "MAIN", "QUICK_BITE", "DESSERT", "BEVERAGE", or "COMBO_PACK".
+                - "servingCapacity": Estimated number of people this single portion serves (e.g. 1.5 for biryanis/curries, 1.0 for starters/rolls, 0.5 for desserts, 0.25 for tea/beverages).
+                - "spiceLevel": STRICTLY one of "MILD", "MEDIUM", "SPICY", or "EXTRA_SPICY".
+                - "isSignature": boolean, true if marked as chef special or popular.
+
+                Return ONLY a raw valid JSON array of objects without markdown formatting or backticks.
+                """;
+
+        ObjectMapper mapper = new ObjectMapper();
+        Map<String, Object> body = Map.of(
+                "contents", List.of(Map.of(
+                        "parts", List.of(
+                                Map.of("text", prompt),
+                                Map.of("inlineData", Map.of(
+                                        "mimeType", resolvedMime,
+                                        "data", imageBase64
+                                ))
+                        )
+                )),
+                "generationConfig", Map.of(
+                        "temperature", 0.1,
+                        "topP", 0.95
+                )
+        );
+
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(15))
+                .build();
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + key))
+                .timeout(Duration.ofSeconds(45))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
+                .build();
+
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        JsonNode root = mapper.readTree(response.body());
+
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            String apiMsg = root.path("error").path("message").asText("Gemini API returned HTTP " + response.statusCode());
+            throw new IllegalStateException(apiMsg);
+        }
+
+        String rawText = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+        String cleanJson = rawText.replaceAll("(?i)```json", "").replace("```", "").trim();
+        if (cleanJson.isEmpty()) {
+            throw new IllegalStateException("Could not detect any food items in this image.");
+        }
+
+        List<MenuItemDto> items = mapper.readValue(cleanJson, mapper.getTypeFactory().constructCollectionType(List.class, MenuItemDto.class));
+        if (items == null || items.isEmpty()) {
+            throw new IllegalStateException("Could not detect any food items in this image.");
+        }
+        return items;
     }
 }
