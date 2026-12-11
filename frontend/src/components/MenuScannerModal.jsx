@@ -415,7 +415,7 @@ export default function MenuScannerModal({
             </div>
             <div>
               <h3>Smart Menu Onboarder</h3>
-              <p>Upload menu photos or import from Swiggy/Zomato to digitize dishes automatically.</p>
+              <p>Scan menu photos or paste copied menu text to digitize dishes with AI.</p>
             </div>
           </div>
           <button className="modal-close-btn" onClick={onClose} title="Close">
@@ -431,15 +431,7 @@ export default function MenuScannerModal({
             onClick={() => { setActiveTab('IMAGE'); setErrorMessage(''); }}
           >
             <Camera size={16} />
-            <span>📸 Scan Menu Photo (AI)</span>
-          </button>
-          <button
-            type="button"
-            className={`scanner-tab-btn ${activeTab === 'URL' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('URL'); setErrorMessage(''); }}
-          >
-            <Link size={16} />
-            <span>🔗 Swiggy / Zomato URL</span>
+            <span>Scan Menu Photo (AI)</span>
           </button>
           <button
             type="button"
@@ -447,7 +439,7 @@ export default function MenuScannerModal({
             onClick={() => { setActiveTab('PASTE'); setErrorMessage(''); }}
           >
             <FileText size={16} />
-            <span>📋 Smart Text Paste</span>
+            <span>Smart Text Paste (AI)</span>
           </button>
         </div>
 
@@ -539,71 +531,23 @@ export default function MenuScannerModal({
                   ) : (
                     <>
                       <Sparkles size={18} />
-                      <span>Extract Dishes & Prices with AI</span>
+                      <span>Extract Dishes &amp; Prices with AI</span>
                     </>
                   )}
-                </button>
-
-                <button
-                  type="button"
-                  className="btn-secondary scanner-demo-btn"
-                  onClick={handleLoadDemoItems}
-                  title="Test staging table with pre-built sample dishes"
-                >
-                  Load Sample Dishes
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 2: Swiggy / Zomato URL Importer */}
-        {activeTab === 'URL' && (
-          <div className="scanner-content-pane">
-            <div className="url-importer-box">
-              <label className="form-label">Paste Restaurant Link (Swiggy or Zomato):</label>
-              <div className="url-input-row">
-                <input
-                  type="url"
-                  placeholder="e.g. https://www.swiggy.com/city/hyderabad/..."
-                  value={importUrl}
-                  onChange={e => setImportUrl(e.target.value)}
-                  className="form-input"
-                />
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={handleFetchUrl}
-                  disabled={isProcessing}
-                >
-                  {isProcessing ? (
-                    <>
-                      <Loader2 size={16} className="spin-icon" />
-                      <span>Fetching...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Link size={16} />
-                      <span>Extract Menu</span>
-                    </>
-                  )}
-                </button>
-              </div>
-              <p className="url-hint">
-                💡 Tip: If Swiggy or Zomato activates anti-bot verification, simply copy the text from the open tab and paste it into the <strong>Smart Text Paste</strong> tab.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: Smart Text Paste */}
+        {/* TAB 2: Smart Text Paste */}
         {activeTab === 'PASTE' && (
           <div className="scanner-content-pane">
             <div className="smart-paste-box">
-              <label className="form-label">Paste Menu Text (from WhatsApp, PDF, or website):</label>
+              <label className="form-label">Paste Menu Text (copied from Swiggy, Zomato, WhatsApp, or PDF):</label>
               <textarea
-                rows={6}
-                placeholder={"Chicken Biryani Full - 260\nMutton Biryani 350\nPaneer Butter Masala 220\nButter Naan 40\nThums Up 25"}
+                rows={7}
+                placeholder={"Paste full menu text here (e.g. copied straight from Swiggy/Zomato, or lines like Chicken Biryani - 260)..."}
                 value={pasteText}
                 onChange={e => setPasteText(e.target.value)}
                 className="form-textarea"
@@ -618,12 +562,12 @@ export default function MenuScannerModal({
                   {isProcessing ? (
                     <>
                       <Loader2 size={16} className="spin-icon" />
-                      <span>Parsing...</span>
+                      <span>Parsing with AI...</span>
                     </>
                   ) : (
                     <>
-                      <FileText size={16} />
-                      <span>Parse Dishes & Prices</span>
+                      <Sparkles size={16} />
+                      <span>Parse Dishes &amp; Prices</span>
                     </>
                   )}
                 </button>
@@ -713,6 +657,24 @@ export default function MenuScannerModal({
                       placeholder="e.g. Gowlidoddi, Hyderabad"
                       value={newRestaurantData.area}
                       onChange={e => setNewRestaurantData({ ...newRestaurantData, area: e.target.value })}
+                      className="form-input"
+                    />
+                  </div>
+                  <div>
+                    <label>Quick Paste Coordinates (Google Maps lat, lng)</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 17.4292, 78.3378"
+                      onChange={e => {
+                        const parts = e.target.value.split(',').map(s => s.trim());
+                        if (parts.length === 2 && !Number.isNaN(Number(parts[0])) && !Number.isNaN(Number(parts[1]))) {
+                          setNewRestaurantData(prev => ({
+                            ...prev,
+                            latitude: parts[0],
+                            longitude: parts[1]
+                          }));
+                        }
+                      }}
                       className="form-input"
                     />
                   </div>

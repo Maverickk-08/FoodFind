@@ -669,4 +669,62 @@ public class AdminService {
         }
         return items;
     }
+
+    public List<MenuItemDto> parseMenuTextWithGemini(String rawMenuText, String overrideApiKey) {
+        String key = (overrideApiKey != null && !overrideApiKey.isBlank()) ? overrideApiKey.trim() : geminiApiKey;
+        if (key == null || key.isBlank() || rawMenuText == null || rawMenuText.isBlank()) {
+            return parseTextToMenuItems(rawMenuText);
+        }
+
+        try {
+            String prompt = """
+                    You are an expert restaurant menu digitizer.
+                    Extract ALL dishes, beverages, and prices from the messy menu text below (which may be copied from Swiggy, Zomato, WhatsApp, or a PDF).
+                    Ignore UI noise like "ADD", "Customisable", ratings, review counts, and delivery tags.
+                    For every dish, return:
+                    - "name": Clean dish title
+                    - "description": Brief description if present, else short summary
+                    - "price": Exact numerical price in INR
+                    - "foodType": STRICTLY "VEG", "NON_VEG", or "EGGETARIAN"
+                    - "category": STRICTLY "STARTER", "MAIN", "QUICK_BITE", "DESSERT", "BEVERAGE", or "COMBO_PACK"
+                    - "servingCapacity": Number of people served (e.g. 1.5 for biryanis/curries, 1.0 for starters/rolls, 0.5 for desserts, 0.25 for beverages)
+                    - "spiceLevel": STRICTLY "MILD", "MEDIUM", "SPICY", or "EXTRA_SPICY"
+                    - "isSignature": boolean
+
+                    Return ONLY a raw valid JSON array without markdown or backticks.
+
+                    Menu text:
+                    """ + rawMenuText;
+
+            ObjectMapper mapper = new ObjectMapper();
+            Map<String, Object> body = Map.of(
+                    "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
+                    "generationConfig", Map.of("temperature", 0.1, "topP", 0.95)
+            );
+
+            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + key))
+                    .timeout(Duration.ofSeconds(45))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                JsonNode root = mapper.readTree(response.body());
+                String rawText = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+                String cleanJson = rawText.replaceAll("(?i)```json", "").replace("```", "").trim();
+                if (!cleanJson.isEmpty()) {
+                    List<MenuItemDto> aiItems = mapper.readValue(cleanJson, mapper.getTypeFactory().constructCollectionType(List.class, MenuItemDto.class));
+                    if (aiItems != null && !aiItems.isEmpty()) {
+                        return aiItems;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // Fall back to deterministic regex parser
+        }
+        return parseTextToMenuItems(rawMenuText);
+    }
 }

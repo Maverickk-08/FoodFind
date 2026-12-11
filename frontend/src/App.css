@@ -7045,3 +7045,59 @@ html, body, #root, .app-layout {
     margin: 0 !important;
   }
 }
+
+/* === SMART MENU ONBOARDER DARK-MODE INPUT, LABEL & BUTTON FIX === */
+.scanner-modal-content .form-label,
+.new-rest-grid label {
+  display: block;
+  color: #e2e8f0 !important;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.scanner-modal-content .form-input,
+.scanner-modal-content .form-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: #1b1d2c !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 10px;
+  padding: 0.75rem 0.95rem !important;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.scanner-modal-content .form-input::placeholder,
+.scanner-modal-content .form-textarea::placeholder {
+  color: #64748b !important;
+}
+
+.scanner-modal-content .form-input:focus,
+.scanner-modal-content .form-textarea:focus {
+  outline: none;
+  border-color: #f97316 !important;
+}
+
+.scanner-modal-content .form-textarea {
+  min-height: 175px;
+  resize: vertical;
+  margin-bottom: 0.85rem;
+}
+
+.paste-actions-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.paste-actions-row .btn-primary,
+.scanner-action-btn {
+  padding: 0.7rem 1.25rem !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border-radius: 10px;
+}

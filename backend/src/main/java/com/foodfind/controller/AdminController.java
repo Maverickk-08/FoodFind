@@ -165,7 +165,7 @@ public class AdminController {
         if (!adminService.isValidToken(token)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized access."));
         }
-        List<MenuItemDto> parsed = adminService.parseTextToMenuItems(req.getText());
+        List<MenuItemDto> parsed = adminService.parseMenuTextWithGemini(req.getText(), null);
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "count", parsed.size(),

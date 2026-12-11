@@ -232,7 +232,7 @@ describe('AdminPage & MenuScannerModal input behavior', () => {
     await user.click(screen.getByRole('button', { name: /Scan Menu \/ URL/i }));
 
     await user.click(screen.getByRole('button', { name: /Smart Text Paste/i }));
-    await user.type(screen.getByPlaceholderText(/Chicken Biryani Full/i), 'Egg Fried Rice - 160');
+    await user.type(screen.getByPlaceholderText(/Paste full menu text/i), 'Egg Fried Rice - 160');
     await user.click(screen.getByRole('button', { name: /Parse Dishes & Prices/i }));
 
     const priceInput = await screen.findByLabelText(/Price for Egg Fried Rice/i);
@@ -261,6 +261,15 @@ describe('AdminPage & MenuScannerModal input behavior', () => {
     const bulkPayloads = [];
 
     global.fetch = vi.fn(async (url, opts) => {
+      if (String(url).endsWith('/api/admin/importer/smart-paste')) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            items: [{ name: 'Chicken Biryani', price: 240, foodType: 'NON_VEG', category: 'MAIN', servingCapacity: 1.5, spiceLevel: 'SPICY' }]
+          })
+        };
+      }
       if (String(url).endsWith('/api/admin/restaurants')) {
         const body = JSON.parse(opts.body);
         createdRestPayloads.push(body);
@@ -268,7 +277,7 @@ describe('AdminPage & MenuScannerModal input behavior', () => {
       }
       if (String(url).endsWith('/api/admin/restaurants/42/menu-items/bulk')) {
         bulkPayloads.push(JSON.parse(opts.body));
-        return { ok: true, json: async () => ({ success: true, count: 7 }) };
+        return { ok: true, json: async () => ({ success: true, count: 1 }) };
       }
       return { ok: true, json: async () => ({}) };
     });
@@ -282,7 +291,10 @@ describe('AdminPage & MenuScannerModal input behavior', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: /Load Sample Dishes/i }));
+    await user.click(screen.getByRole('button', { name: /Smart Text Paste/i }));
+    await user.type(screen.getByPlaceholderText(/Paste full menu text/i), 'Chicken Biryani - 240');
+    await user.click(screen.getByRole('button', { name: /Parse Dishes & Prices/i }));
+    await screen.findByDisplayValue('Chicken Biryani');
 
     const targetSelect = document.querySelector('.staging-rest-select');
     await user.selectOptions(targetSelect, 'NEW');
