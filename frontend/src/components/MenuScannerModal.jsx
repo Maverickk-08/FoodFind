@@ -483,14 +483,14 @@ export default function MenuScannerModal({
                 <div className="gemini-key-pill">
                   <div className="gemini-key-info">
                     <Key size={14} className="text-amber-400" />
-                    <span>Gemini Vision AI: {geminiApiKey ? 'Custom Key Set' : 'Using Server Key'}</span>
+                    <span>Gemini Vision AI: {geminiApiKey ? 'Custom Key Active' : 'Server Key Active'}</span>
                   </div>
                   <button 
                     type="button" 
                     className="btn-tiny"
                     onClick={() => setShowKeyConfig(!showKeyConfig)}
                   >
-                    {showKeyConfig ? 'Hide' : 'Configure'}
+                    {showKeyConfig ? 'Hide' : 'Override'}
                   </button>
                 </div>
 
@@ -550,7 +550,7 @@ export default function MenuScannerModal({
                   onClick={handleLoadDemoItems}
                   title="Test staging table with pre-built sample dishes"
                 >
-                  Load Sample Dishes (No Key Required)
+                  Load Sample Dishes
                 </button>
               </div>
             </div>
