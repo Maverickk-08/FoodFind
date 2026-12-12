@@ -25,7 +25,8 @@ export default function MenuScannerModal({
   onClose, 
   onMenuImported 
 }) {
-  const [activeTab, setActiveTab] = useState('IMAGE'); // 'IMAGE' | 'URL' | 'PASTE'
+  const [activeTab, setActiveTab] = useState('IMAGE'); // 'IMAGE' | 'PASTE'
+  const [appendMode, setAppendMode] = useState(false);
   const [targetRestaurantId, setTargetRestaurantId] = useState(() => {
     return selectedRestaurantId || (restaurants.length > 0 ? restaurants[0].id : '');
   });
@@ -54,10 +55,7 @@ export default function MenuScannerModal({
   });
   const [showKeyConfig, setShowKeyConfig] = useState(false);
 
-  // 2. URL Importer State
-  const [importUrl, setImportUrl] = useState('');
-
-  // 3. Smart Paste State
+  // Smart Paste State
   const [pasteText, setPasteText] = useState('');
 
   const adminToken = localStorage.getItem('foodfind_admin_token') || '';
@@ -83,17 +81,55 @@ export default function MenuScannerModal({
     setErrorMessage('');
   };
 
-  // Convert File to Base64
-  const fileToBase64 = (file) => {
+  // Compress & resize menu photo via canvas (max 1600px, JPEG 0.85) so phone photos upload fast
+  const compressImageToBase64 = (file, fallbackPreview) => {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => {
-        const base64 = reader.result.split(',')[1];
-        resolve(base64);
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1600;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        resolve({ base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
       };
-      reader.onerror = error => reject(error);
+      img.onerror = reject;
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => { img.src = reader.result; };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      } else {
+        img.src = fallbackPreview;
+      }
     });
+  };
+
+  const applyExtractedItems = (normalized) => {
+    if (appendMode && stagedItems.length > 0) {
+      const offset = stagedItems.length;
+      setStagedItems(prev => [...prev, ...normalized]);
+      setSelectedIndices(prev => {
+        const next = new Set(prev);
+        normalized.forEach((_, i) => next.add(offset + i));
+        return next;
+      });
+    } else {
+      setStagedItems(normalized);
+      setSelectedIndices(new Set(normalized.map((_, i) => i)));
+    }
   };
 
   // 1. Scan Menu Photo via authenticated backend Gemini proxy
@@ -104,12 +140,11 @@ export default function MenuScannerModal({
     }
 
     setIsProcessing(true);
-    setStatusMessage("Scanning menu with Gemini Vision AI...");
+    setStatusMessage("Compressing & scanning menu with Gemini Vision AI...");
     setErrorMessage('');
 
     try {
-      const base64Data = imageFile ? await fileToBase64(imageFile) : imagePreview.split(',')[1];
-      const mimeType = imageFile?.type || 'image/jpeg';
+      const { base64: base64Data, mimeType } = await compressImageToBase64(imageFile, imagePreview);
       const token = localStorage.getItem('foodfind_admin_token') || '';
 
       const response = await fetch(apiUrl('/api/admin/importer/scan-image'), {
@@ -139,8 +174,7 @@ export default function MenuScannerModal({
       }
 
       const normalized = normalizeExtractedItems(items);
-      setStagedItems(normalized);
-      setSelectedIndices(new Set(normalized.map((_, i) => i)));
+      applyExtractedItems(normalized);
       setStatusMessage(`✨ Successfully extracted ${normalized.length} menu items from image!`);
     } catch (err) {
       console.error("AI Menu Scan Error:", err);
@@ -150,66 +184,7 @@ export default function MenuScannerModal({
     }
   };
 
-  // 2. Fetch & Parse Swiggy / Zomato URL
-  const handleFetchUrl = async () => {
-    if (!importUrl.trim()) {
-      setErrorMessage("Please enter a valid Swiggy or Zomato restaurant link.");
-      return;
-    }
-
-    setIsProcessing(true);
-    setStatusMessage("Fetching restaurant menu from URL...");
-    setErrorMessage('');
-
-    try {
-      const res = await fetch(apiUrl('/api/admin/importer/url'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Admin-Token': adminToken
-        },
-        body: JSON.stringify({ url: importUrl.trim() })
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        if (data.blocked) {
-          setErrorMessage(data.message);
-          // Suggest switching to Smart Paste
-          return;
-        }
-        throw new Error(data.message || "Failed to extract menu from URL.");
-      }
-
-      // If restaurant details were returned, offer to create it
-      if (data.restaurantName) {
-        setNewRestaurantData(prev => ({
-          ...prev,
-          name: data.restaurantName,
-          cuisine: data.cuisine || prev.cuisine,
-          address: data.address || prev.address,
-          area: data.area || prev.area
-        }));
-      }
-
-      if (data.menuItems && data.menuItems.length > 0) {
-        const normalized = normalizeExtractedItems(data.menuItems);
-        setStagedItems(normalized);
-        setSelectedIndices(new Set(normalized.map((_, i) => i)));
-        setStatusMessage(`✨ Extracted ${normalized.length} items from ${data.restaurantName || 'URL'}!`);
-      } else {
-        setErrorMessage("No menu items found at this URL. You can copy the page text and use the Smart Paste tab!");
-      }
-    } catch (err) {
-      console.error("URL Import Error:", err);
-      setErrorMessage(err.message || "Error fetching menu from URL. Try copying the page text to the Smart Paste tab.");
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  // 3. Smart Text / WhatsApp Paste Parser
+  // 2. Smart Text / WhatsApp Paste Parser
   const handleSmartPaste = async () => {
     if (!pasteText.trim()) {
       setErrorMessage("Please paste the menu text first.");
@@ -232,13 +207,12 @@ export default function MenuScannerModal({
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.message || "Could not parse text.");
+        throw new Error(data.error || data.message || "Could not parse text.");
       }
 
       if (data.items && data.items.length > 0) {
         const normalized = normalizeExtractedItems(data.items);
-        setStagedItems(normalized);
-        setSelectedIndices(new Set(normalized.map((_, i) => i)));
+        applyExtractedItems(normalized);
         setStatusMessage(`✨ Parsed ${normalized.length} dishes from text!`);
       } else {
         setErrorMessage("Could not detect dish names and prices. Ensure each line has a format like: 'Dish Name - 250'.");
@@ -248,22 +222,6 @@ export default function MenuScannerModal({
     } finally {
       setIsProcessing(false);
     }
-  };
-
-  // Load Sample Menu (For instant testing without user's own file)
-  const handleLoadDemoItems = () => {
-    const demo = [
-      { name: "Special Boneless Chicken Biryani", description: "Tender boneless chicken tossed in aromatic basmati rice.", price: 290, foodType: "NON_VEG", category: "MAIN", servingCapacity: 1.5, spiceLevel: "SPICY", isSignature: true },
-      { name: "Apollo Fish Fry", description: "Crispy seer fish slices coated with spicy yogurt sauce and curry leaves.", price: 270, foodType: "NON_VEG", category: "STARTER", servingCapacity: 1.0, spiceLevel: "SPICY", isSignature: true },
-      { name: "Paneer Butter Masala", description: "Rich buttery tomato cashew gravy with fresh cottage cheese cubes.", price: 220, foodType: "VEG", category: "MAIN", servingCapacity: 2.0, spiceLevel: "MEDIUM", isSignature: false },
-      { name: "Butter Tandoori Naan (2 pcs)", description: "Crisp and soft refined flour bread brushed with desi butter.", price: 60, foodType: "VEG", category: "MAIN", servingCapacity: 1.0, spiceLevel: "MILD", isSignature: false },
-      { name: "Double Egg Chicken Kathi Roll", description: "Flaky paratha rolled with twin eggs, spiced chicken, and mint chutney.", price: 130, foodType: "NON_VEG", category: "QUICK_BITE", servingCapacity: 1.0, spiceLevel: "SPICY", isSignature: false },
-      { name: "Apricot Delight Custard", description: "Velvety custard layered with stewed golden apricots and dry fruits.", price: 140, foodType: "VEG", category: "DESSERT", servingCapacity: 1.0, spiceLevel: "MILD", isSignature: true },
-      { name: "Special Irani Chai", description: "Slow-brewed creamy Hyderabadi cardamom tea.", price: 30, foodType: "VEG", category: "BEVERAGE", servingCapacity: 0.25, spiceLevel: "MILD", isSignature: false }
-    ];
-    setStagedItems(demo);
-    setSelectedIndices(new Set(demo.map((_, i) => i)));
-    setStatusMessage("Loaded 7 demo menu items. Ready to review and import!");
   };
 
   // Toggle Selection
@@ -360,11 +318,18 @@ export default function MenuScannerModal({
           },
           body: JSON.stringify({
             ...newRestaurantData,
+            address: newRestaurantData.address?.trim() || `${newRestaurantData.area || 'Gowlidoddi'}, Hyderabad`,
+            rating: 4.2,
+            reviewCount: 0,
+            priceRange: '₹₹',
             latitude: lat,
             longitude: lng
           })
         });
-        if (!createRes.ok) throw new Error("Failed to create new restaurant.");
+        if (!createRes.ok) {
+          const errCreate = await createRes.json().catch(() => ({}));
+          throw new Error(errCreate.error || errCreate.message || "Failed to create new restaurant.");
+        }
         const createdRest = await createRes.json();
         finalRestaurantId = createdRest.id;
       }
@@ -385,7 +350,7 @@ export default function MenuScannerModal({
 
       if (!bulkRes.ok) {
         const errData = await bulkRes.json().catch(() => ({}));
-        throw new Error(errData.message || "Failed to bulk import menu items.");
+        throw new Error(errData.error || errData.message || "Failed to bulk import menu items.");
       }
 
       setStatusMessage(`🎉 Successfully saved ${selectedItems.length} menu items!`);
@@ -442,6 +407,17 @@ export default function MenuScannerModal({
             <span>Smart Text Paste (AI)</span>
           </button>
         </div>
+
+        {stagedItems.length > 0 && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#cbd5e1', fontSize: '0.82rem', margin: '0 0 0.75rem', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={appendMode}
+              onChange={e => setAppendMode(e.target.checked)}
+            />
+            <span>Append next scan/paste to current {stagedItems.length} staged dishes</span>
+          </label>
+        )}
 
         {/* TAB 1: Menu Image Scanner */}
         {activeTab === 'IMAGE' && (
@@ -657,6 +633,16 @@ export default function MenuScannerModal({
                       placeholder="e.g. Gowlidoddi, Hyderabad"
                       value={newRestaurantData.area}
                       onChange={e => setNewRestaurantData({ ...newRestaurantData, area: e.target.value })}
+                      className="form-input"
+                    />
+                  </div>
+                  <div>
+                    <label>Street Address</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Main Road, Gowlidoddi"
+                      value={newRestaurantData.address}
+                      onChange={e => setNewRestaurantData({ ...newRestaurantData, address: e.target.value })}
                       className="form-input"
                     />
                   </div>

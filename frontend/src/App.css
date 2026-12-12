@@ -7047,7 +7047,7 @@ html, body, #root, .app-layout {
 }
 
 /* === SMART MENU ONBOARDER DARK-MODE INPUT, LABEL & BUTTON FIX === */
-.scanner-modal-content .form-label,
+.scanner-modal-card .form-label,
 .new-rest-grid label {
   display: block;
   color: #e2e8f0 !important;
@@ -7056,8 +7056,8 @@ html, body, #root, .app-layout {
   margin-bottom: 0.5rem;
 }
 
-.scanner-modal-content .form-input,
-.scanner-modal-content .form-textarea {
+.scanner-modal-card .form-input,
+.scanner-modal-card .form-textarea {
   width: 100%;
   box-sizing: border-box;
   background: #1b1d2c !important;
@@ -7069,18 +7069,18 @@ html, body, #root, .app-layout {
   line-height: 1.5;
 }
 
-.scanner-modal-content .form-input::placeholder,
-.scanner-modal-content .form-textarea::placeholder {
+.scanner-modal-card .form-input::placeholder,
+.scanner-modal-card .form-textarea::placeholder {
   color: #64748b !important;
 }
 
-.scanner-modal-content .form-input:focus,
-.scanner-modal-content .form-textarea:focus {
+.scanner-modal-card .form-input:focus,
+.scanner-modal-card .form-textarea:focus {
   outline: none;
   border-color: #f97316 !important;
 }
 
-.scanner-modal-content .form-textarea {
+.scanner-modal-card .form-textarea {
   min-height: 175px;
   resize: vertical;
   margin-bottom: 0.85rem;

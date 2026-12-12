@@ -144,6 +144,17 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
       .finally(() => setCheckingAuth(false));
   }, [token]);
 
+  const handleUnauthorized = useCallback((res) => {
+    if (res && res.status === 401) {
+      localStorage.removeItem('foodfind_admin_token');
+      setToken('');
+      setIsLoggedIn(false);
+      setSessionExpired(true);
+      return true;
+    }
+    return false;
+  }, []);
+
   // Fetch data
   const fetchData = useCallback((preferredRestaurantId = null) => {
     if (!token) return;
@@ -152,7 +163,10 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
     fetch(apiUrl('/api/admin/restaurants'), {
       headers: { 'X-Admin-Token': token }
     })
-      .then(res => res.json())
+      .then(res => {
+        if (handleUnauthorized(res)) return null;
+        return res.json();
+      })
       .then(data => {
         if (Array.isArray(data)) {
           setRestaurants(data);
@@ -164,14 +178,12 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
               return;
             }
           }
-          if (data.length > 0) {
-            setSelectedRestaurant(data[0]);
-          }
+          setSelectedRestaurant(data.length > 0 ? data[0] : null);
         }
       })
       .catch(err => console.error("Error loading restaurants:", err))
       .finally(() => setLoadingData(false));
-  }, [token, selectedRestaurant]);
+  }, [token, selectedRestaurant, handleUnauthorized]);
 
   // Fetch Analytics Stats
   const fetchAnalytics = useCallback(() => {
@@ -180,11 +192,16 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
     fetch(apiUrl('/api/admin/analytics/stats'), {
       headers: { 'X-Admin-Token': token }
     })
-      .then(res => res.json())
-      .then(data => setAnalytics(data))
+      .then(res => {
+        if (handleUnauthorized(res)) return null;
+        return res.json();
+      })
+      .then(data => {
+        if (data) setAnalytics(data);
+      })
       .catch(err => console.error("Error loading analytics:", err))
       .finally(() => setLoadingAnalytics(false));
-  }, [token]);
+  }, [token, handleUnauthorized]);
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -266,9 +283,9 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
       name: r.name || '',
       cuisine: r.cuisine || '',
       address: r.address || '',
-      area: r.area || 'KPHB Colony',
-      latitude: r.latitude ?? 17.4933,
-      longitude: r.longitude ?? 78.3914,
+      area: r.area || 'Gowlidoddi',
+      latitude: r.latitude ?? 17.4292,
+      longitude: r.longitude ?? 78.3378,
       rating: r.rating ?? 4.0,
       reviewCount: r.reviewCount ?? 100,
       priceRange: r.priceRange || '₹₹',
@@ -306,6 +323,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
         body: JSON.stringify(validation.payload)
       });
 
+      if (handleUnauthorized(res)) return;
       if (res.ok) {
         setShowRestaurantForm(false);
         fetchData();
@@ -328,6 +346,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
         headers: { 'X-Admin-Token': token }
       });
 
+      if (handleUnauthorized(res)) return;
       if (res.ok) {
         setActionError('');
         fetchData();
@@ -410,6 +429,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
         body: JSON.stringify(validation.payload)
       });
 
+      if (handleUnauthorized(res)) return;
       if (res.ok) {
         setShowDishForm(false);
         fetchData();
@@ -432,6 +452,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
         headers: { 'X-Admin-Token': token }
       });
 
+      if (handleUnauthorized(res)) return;
       if (res.ok) {
         setActionError('');
         fetchData();
@@ -1128,6 +1149,25 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
                   value={restaurantForm.address} 
                   onChange={e => setRestaurantForm({ ...restaurantForm, address: e.target.value })}
                   placeholder="e.g. Metro Pillar 12, KPHB Main Road"
+                  className="admin-input"
+                />
+              </div>
+
+              <div className="form-group full-width">
+                <label>Quick Paste Coordinates (Google Maps lat, lng)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 17.4292, 78.3378"
+                  onChange={e => {
+                    const parts = e.target.value.split(',').map(s => s.trim());
+                    if (parts.length === 2 && !Number.isNaN(Number(parts[0])) && !Number.isNaN(Number(parts[1]))) {
+                      setRestaurantForm(prev => ({
+                        ...prev,
+                        latitude: parts[0],
+                        longitude: parts[1]
+                      }));
+                    }
+                  }}
                   className="admin-input"
                 />
               </div>
