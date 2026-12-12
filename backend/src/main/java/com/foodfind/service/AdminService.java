@@ -49,6 +49,9 @@ public class AdminService {
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
 
+    @Value("${google.places.api.key:}")
+    private String googlePlacesApiKey;
+
     // Resolved at startup: always stored as a BCrypt hash in memory
     private String adminPasswordHash;
 
@@ -726,5 +729,170 @@ public class AdminService {
             // Fall back to deterministic regex parser
         }
         return parseTextToMenuItems(rawMenuText);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> discoverRestaurantsInArea(String area, Double lat, Double lng, Double radiusKm) throws Exception {
+        double radiusM = Math.min(10000.0, Math.max(500.0, (radiusKm != null ? radiusKm : 3.0) * 1000.0));
+        ObjectMapper mapper = new ObjectMapper();
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+
+        Double centerLat = lat;
+        Double centerLng = lng;
+        String resolvedArea = (area != null && !area.isBlank()) ? area.trim() : "Gowlidoddi";
+
+        // Geocode area name if coordinates were not explicitly provided
+        if (centerLat == null || centerLng == null) {
+            String query = resolvedArea.toLowerCase().contains("hyderabad")
+                    ? resolvedArea
+                    : resolvedArea + ", Hyderabad, India";
+            HttpRequest geoReq = HttpRequest.newBuilder()
+                    .uri(URI.create("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="
+                            + java.net.URLEncoder.encode(query, java.nio.charset.StandardCharsets.UTF_8)))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("User-Agent", "FoodFind-Admin/1.0")
+                    .GET()
+                    .build();
+            HttpResponse<String> geoRes = client.send(geoReq, HttpResponse.BodyHandlers.ofString());
+            if (geoRes.statusCode() >= 200 && geoRes.statusCode() < 300) {
+                JsonNode arr = mapper.readTree(geoRes.body());
+                if (arr.isArray() && arr.size() > 0) {
+                    centerLat = arr.get(0).path("lat").asDouble();
+                    centerLng = arr.get(0).path("lon").asDouble();
+                }
+            }
+            if (centerLat == null || centerLng == null) {
+                throw new IllegalArgumentException("Could not find coordinates for '" + resolvedArea + "'. Try a nearby Hyderabad area name.");
+            }
+        }
+
+        List<Map<String, Object>> discovered = new ArrayList<>();
+        String source;
+
+        if (googlePlacesApiKey != null && !googlePlacesApiKey.isBlank()) {
+            source = "GOOGLE_PLACES";
+            Map<String, Object> body = Map.of(
+                    "includedTypes", List.of("restaurant", "cafe", "meal_takeaway", "bakery"),
+                    "maxResultCount", 20,
+                    "locationRestriction", Map.of(
+                            "circle", Map.of(
+                                    "center", Map.of("latitude", centerLat, "longitude", centerLng),
+                                    "radius", radiusM
+                            )
+                    )
+            );
+            HttpRequest placesReq = HttpRequest.newBuilder()
+                    .uri(URI.create("https://places.googleapis.com/v1/places:searchNearby"))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Content-Type", "application/json")
+                    .header("X-Goog-Api-Key", googlePlacesApiKey.trim())
+                    .header("X-Goog-FieldMask", "places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.primaryTypeDisplayName,places.nationalPhoneNumber,places.regularOpeningHours")
+                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> placesRes = client.send(placesReq, HttpResponse.BodyHandlers.ofString());
+            JsonNode root = mapper.readTree(placesRes.body());
+            if (placesRes.statusCode() < 200 || placesRes.statusCode() >= 300) {
+                throw new IllegalStateException(root.path("error").path("message").asText("Google Places API HTTP " + placesRes.statusCode()));
+            }
+            for (JsonNode p : root.path("places")) {
+                String name = p.path("displayName").path("text").asText("").trim();
+                if (name.isEmpty()) continue;
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("name", name);
+                item.put("address", p.path("formattedAddress").asText(resolvedArea + ", Hyderabad"));
+                item.put("area", resolvedArea);
+                item.put("latitude", p.path("location").path("latitude").asDouble(centerLat));
+                item.put("longitude", p.path("location").path("longitude").asDouble(centerLng));
+                item.put("rating", p.has("rating") ? p.path("rating").asDouble(4.1) : 4.1);
+                item.put("reviewCount", p.has("userRatingCount") ? p.path("userRatingCount").asInt(0) : 0);
+                item.put("cuisine", p.path("primaryTypeDisplayName").path("text").asText("Restaurant"));
+                item.put("phone", p.path("nationalPhoneNumber").asText(""));
+                JsonNode weekday = p.path("regularOpeningHours").path("weekdayDescriptions");
+                item.put("openingHours", (weekday.isArray() && weekday.size() > 0) ? weekday.get(0).asText("") : "");
+                item.put("priceRange", "₹₹");
+                discovered.add(item);
+            }
+        } else {
+            source = "OPENSTREETMAP";
+            String overpassQuery = String.format(Locale.US,
+                    "[out:json][timeout:20];(node[\"amenity\"~\"restaurant|cafe|fast_food\"](around:%.0f,%.6f,%.6f);way[\"amenity\"~\"restaurant|cafe|fast_food\"](around:%.0f,%.6f,%.6f););out center 30;",
+                    radiusM, centerLat, centerLng, radiusM, centerLat, centerLng);
+            HttpRequest osmReq = HttpRequest.newBuilder()
+                    .uri(URI.create("https://overpass-api.de/api/interpreter"))
+                    .timeout(Duration.ofSeconds(25))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString("data=" + java.net.URLEncoder.encode(overpassQuery, java.nio.charset.StandardCharsets.UTF_8)))
+                    .build();
+            HttpResponse<String> osmRes = client.send(osmReq, HttpResponse.BodyHandlers.ofString());
+            if (osmRes.statusCode() < 200 || osmRes.statusCode() >= 300) {
+                throw new IllegalStateException("OpenStreetMap Overpass returned HTTP " + osmRes.statusCode());
+            }
+            JsonNode elements = mapper.readTree(osmRes.body()).path("elements");
+            for (JsonNode el : elements) {
+                JsonNode tags = el.path("tags");
+                String name = tags.path("name").asText("").trim();
+                if (name.isEmpty()) continue;
+                double elLat = el.has("lat") ? el.path("lat").asDouble() : el.path("center").path("lat").asDouble(centerLat);
+                double elLng = el.has("lon") ? el.path("lon").asDouble() : el.path("center").path("lon").asDouble(centerLng);
+                String street = tags.path("addr:street").asText("");
+                String city = tags.path("addr:city").asText("Hyderabad");
+                String addr = street.isEmpty() ? resolvedArea + ", " + city : street + ", " + resolvedArea;
+
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("name", name);
+                item.put("address", addr);
+                item.put("area", resolvedArea);
+                item.put("latitude", elLat);
+                item.put("longitude", elLng);
+                item.put("rating", 4.1);
+                item.put("reviewCount", 0);
+                item.put("cuisine", tags.path("cuisine").asText(tags.path("amenity").asText("Restaurant")).replace(";", ", "));
+                item.put("phone", tags.path("phone").asText(""));
+                item.put("openingHours", tags.path("opening_hours").asText(""));
+                item.put("priceRange", "₹₹");
+                discovered.add(item);
+            }
+        }
+
+        // Mark duplicates against existing DB restaurants
+        List<Restaurant> existing = restaurantRepository.findAll();
+        for (Map<String, Object> item : discovered) {
+            String candName = String.valueOf(item.get("name")).trim().toLowerCase();
+            double cLat = ((Number) item.get("latitude")).doubleValue();
+            double cLng = ((Number) item.get("longitude")).doubleValue();
+            boolean exists = existing.stream().anyMatch(r -> {
+                String rName = r.getName() != null ? r.getName().trim().toLowerCase() : "";
+                boolean nameMatch = rName.equals(candName) || (rName.length() > 4 && (rName.contains(candName) || candName.contains(rName)));
+                double dLat = Math.abs((r.getLatitude() != null ? r.getLatitude() : 0) - cLat);
+                double dLng = Math.abs((r.getLongitude() != null ? r.getLongitude() : 0) - cLng);
+                return nameMatch && dLat < 0.01 && dLng < 0.01;
+            });
+            item.put("alreadyExists", exists);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("success", true);
+        result.put("source", source);
+        result.put("area", resolvedArea);
+        result.put("latitude", centerLat);
+        result.put("longitude", centerLng);
+        result.put("count", discovered.size());
+        result.put("places", discovered);
+        return result;
+    }
+
+    @Transactional
+    public List<RestaurantDto> createRestaurantsBulk(List<RestaurantDto> dtos) {
+        if (dtos == null || dtos.isEmpty()) return Collections.emptyList();
+        List<Restaurant> toSave = new ArrayList<>();
+        for (RestaurantDto dto : dtos) {
+            if (dto.getName() == null || dto.getName().trim().isEmpty()) continue;
+            Restaurant r = new Restaurant();
+            updateRestaurantFields(r, dto);
+            toSave.add(r);
+        }
+        return restaurantRepository.saveAll(toSave).stream()
+                .map(this::mapRestaurantToDto)
+                .collect(Collectors.toList());
     }
 }

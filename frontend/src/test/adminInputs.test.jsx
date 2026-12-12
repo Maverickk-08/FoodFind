@@ -229,7 +229,7 @@ describe('AdminPage & MenuScannerModal input behavior', () => {
     render(<AdminPage onExitToCustomerApp={vi.fn()} onDataChanged={onDataChanged} />);
 
     await user.click(await screen.findByRole('button', { name: /Menu Dishes/i }));
-    await user.click(screen.getByRole('button', { name: /Scan Menu \/ URL/i }));
+    await user.click(screen.getByRole('button', { name: /Smart Menu Onboarder/i }));
 
     await user.click(screen.getByRole('button', { name: /Smart Text Paste/i }));
     await user.type(screen.getByPlaceholderText(/Paste full menu text/i), 'Egg Fried Rice - 160');

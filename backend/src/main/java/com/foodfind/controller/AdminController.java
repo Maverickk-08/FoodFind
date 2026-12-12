@@ -52,6 +52,42 @@ public class AdminController {
         return ResponseEntity.ok(restaurants);
     }
 
+    @PostMapping("/restaurants/bulk")
+    public ResponseEntity<?> createRestaurantsBulk(
+            @RequestHeader(value = "X-Admin-Token", required = false) String token,
+            @RequestBody List<RestaurantDto> dtos) {
+        if (!adminService.isValidToken(token)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized access."));
+        }
+        List<RestaurantDto> saved = adminService.createRestaurantsBulk(dtos);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "success", true,
+                "count", saved.size(),
+                "restaurants", saved
+        ));
+    }
+
+    @PostMapping("/discover")
+    public ResponseEntity<?> discoverRestaurants(
+            @RequestHeader(value = "X-Admin-Token", required = false) String token,
+            @RequestBody Map<String, Object> req) {
+        if (!adminService.isValidToken(token)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized access."));
+        }
+        try {
+            String area = req.get("area") != null ? String.valueOf(req.get("area")) : "Gowlidoddi";
+            Double lat = req.get("latitude") instanceof Number ? ((Number) req.get("latitude")).doubleValue() : null;
+            Double lng = req.get("longitude") instanceof Number ? ((Number) req.get("longitude")).doubleValue() : null;
+            Double radiusKm = req.get("radiusKm") instanceof Number ? ((Number) req.get("radiusKm")).doubleValue() : 3.0;
+            return ResponseEntity.ok(adminService.discoverRestaurantsInArea(area, lat, lng, radiusKm));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Discovery failed: " + e.getMessage()));
+        }
+    }
+
     @PostMapping("/restaurants")
     public ResponseEntity<?> createRestaurant(
             @RequestHeader(value = "X-Admin-Token", required = false) String token,

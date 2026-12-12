@@ -28,10 +28,12 @@ import {
   ChevronRight,
   X,
   Camera,
-  Link as LinkIcon
+  Link as LinkIcon,
+  Compass
 } from 'lucide-react';
 import { apiUrl } from '../config/api.js';
 import MenuScannerModal from './MenuScannerModal.jsx';
+import DiscoverAreaModal from './DiscoverAreaModal.jsx';
 import {
   validateRestaurantForm,
   validateDishForm
@@ -115,6 +117,8 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
   });
 
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const [showDiscoverModal, setShowDiscoverModal] = useState(false);
+  const [onlyMissingMenu, setOnlyMissingMenu] = useState(false);
   const [restaurantFormError, setRestaurantFormError] = useState('');
   const [dishFormError, setDishFormError] = useState('');
 
@@ -467,11 +471,13 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
   };
 
   // Filtered restaurants
-  const filteredRestaurants = restaurants.filter(r => 
-    r.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (r.cuisine && r.cuisine.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    (r.area && r.area.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  const filteredRestaurants = restaurants.filter(r => {
+    const matchesSearch = r.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (r.cuisine && r.cuisine.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (r.area && r.area.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesMenuFilter = !onlyMissingMenu || (r.menuItems?.length || 0) === 0;
+    return matchesSearch && matchesMenuFilter;
+  });
 
   // Filtered dishes
   const filteredDishes = (selectedRestaurant?.menuItems || []).filter(dish => {
@@ -788,14 +794,24 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
                     </div>
 
                     <div className="admin-header-actions-group">
+                      <button
+                        type="button"
+                        onClick={() => setShowDiscoverModal(true)}
+                        className="btn-secondary admin-scanner-btn"
+                        title="Discover and import restaurants in an area via Google Places / OpenStreetMap"
+                      >
+                        <Compass size={16} className="text-primary" />
+                        <span>Discover Area</span>
+                      </button>
+
                       <button 
                         type="button"
                         onClick={() => setShowScannerModal(true)} 
                         className="btn-secondary admin-scanner-btn"
-                        title="Upload a menu card photo or paste Swiggy/Zomato URL to onboard dishes automatically"
+                        title="Scan menu photos or paste menu text to onboard dishes automatically"
                       >
                         <Camera size={16} className="text-primary" />
-                        <span>📸 AI Menu Scanner / URL Importer</span>
+                        <span>Smart Menu Onboarder</span>
                       </button>
 
                       <button 
@@ -820,6 +836,14 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
                         className="admin-search-input"
                       />
                     </div>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: '#cbd5e1', fontSize: '0.84rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={onlyMissingMenu}
+                        onChange={e => setOnlyMissingMenu(e.target.checked)}
+                      />
+                      <span>Needs Menu (0 dishes)</span>
+                    </label>
                     <span className="results-badge">Showing {filteredRestaurants.length} restaurants</span>
                   </div>
 
@@ -847,6 +871,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
                             )}
                             <div className="card-top-badges">
                               <span className="cuisine-badge">{r.cuisine}</span>
+                              {(r.menuItems?.length || 0) === 0 && <span className="trending-badge">Needs Menu</span>}
                               {r.isTrending && <span className="trending-badge">🔥 Trending</span>}
                               {r.isHiddenGem && <span className="gem-badge">💎 Hidden Gem</span>}
                             </div>
@@ -927,7 +952,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
                         title="Upload menu card photo or import from Swiggy/Zomato"
                       >
                         <Camera size={16} className="text-primary" />
-                        <span>📸 Scan Menu / URL</span>
+                        <span>Smart Menu Onboarder</span>
                       </button>
 
                       <button 
@@ -1476,7 +1501,7 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
         </div>
       )}
 
-      {/* AI Menu Photo Scanner & Swiggy/Zomato URL Importer Modal */}
+      {/* Smart Menu Onboarder Modal */}
       {showScannerModal && (
         <MenuScannerModal
           restaurants={restaurants}
@@ -1484,6 +1509,25 @@ export default function AdminPage({ onExitToCustomerApp, onDataChanged }) {
           onClose={() => setShowScannerModal(false)}
           onMenuImported={(targetRestId) => {
             fetchData(targetRestId);
+            fetchAnalytics();
+            if (onDataChanged) onDataChanged();
+          }}
+        />
+      )}
+
+      {/* Discover Area Restaurants Modal */}
+      {showDiscoverModal && (
+        <DiscoverAreaModal
+          onClose={() => setShowDiscoverModal(false)}
+          onUnauthorized={() => {
+            localStorage.removeItem('foodfind_admin_token');
+            setToken('');
+            setIsLoggedIn(false);
+            setSessionExpired(true);
+            setShowDiscoverModal(false);
+          }}
+          onImported={() => {
+            fetchData();
             fetchAnalytics();
             if (onDataChanged) onDataChanged();
           }}
