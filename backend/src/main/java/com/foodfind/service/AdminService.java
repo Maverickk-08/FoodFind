@@ -741,29 +741,95 @@ public class AdminService {
         Double centerLng = lng;
         String resolvedArea = (area != null && !area.isBlank()) ? area.trim() : "Gowlidoddi";
 
-        // Geocode area name if coordinates were not explicitly provided
+        // 0. If user entered "lat, lng" directly in area field, parse it
+        if ((centerLat == null || centerLng == null) && resolvedArea.contains(",")) {
+            String[] parts = resolvedArea.split(",");
+            if (parts.length == 2) {
+                try {
+                    centerLat = Double.parseDouble(parts[0].trim());
+                    centerLng = Double.parseDouble(parts[1].trim());
+                    resolvedArea = "Custom Pin";
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+
+        // 1. Check built-in Hyderabad localities & LocationHub DB first (instant, never rate-limited)
         if (centerLat == null || centerLng == null) {
-            String query = resolvedArea.toLowerCase().contains("hyderabad")
-                    ? resolvedArea
-                    : resolvedArea + ", Hyderabad, India";
-            HttpRequest geoReq = HttpRequest.newBuilder()
-                    .uri(URI.create("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="
-                            + java.net.URLEncoder.encode(query, java.nio.charset.StandardCharsets.UTF_8)))
-                    .timeout(Duration.ofSeconds(10))
-                    .header("User-Agent", "FoodFind-Admin/1.0")
-                    .GET()
-                    .build();
-            HttpResponse<String> geoRes = client.send(geoReq, HttpResponse.BodyHandlers.ofString());
-            if (geoRes.statusCode() >= 200 && geoRes.statusCode() < 300) {
-                JsonNode arr = mapper.readTree(geoRes.body());
-                if (arr.isArray() && arr.size() > 0) {
-                    centerLat = arr.get(0).path("lat").asDouble();
-                    centerLng = arr.get(0).path("lon").asDouble();
+            String lowerArea = resolvedArea.toLowerCase();
+            Map<String, double[]> knownAreas = Map.ofEntries(
+                    Map.entry("gowlidoddi", new double[]{17.4292, 78.3378}),
+                    Map.entry("gowlidoddy", new double[]{17.4292, 78.3378}),
+                    Map.entry("gachibowli", new double[]{17.4401, 78.3489}),
+                    Map.entry("madhapur", new double[]{17.4483, 78.3915}),
+                    Map.entry("hitec", new double[]{17.4435, 78.3772}),
+                    Map.entry("kondapur", new double[]{17.4687, 78.3615}),
+                    Map.entry("kphb", new double[]{17.4933, 78.3914}),
+                    Map.entry("jubilee hills", new double[]{17.4319, 78.4073}),
+                    Map.entry("banjara hills", new double[]{17.4156, 78.4357}),
+                    Map.entry("financial district", new double[]{17.4195, 78.3435}),
+                    Map.entry("nanakramguda", new double[]{17.4168, 78.3490})
+            );
+            for (Map.Entry<String, double[]> entry : knownAreas.entrySet()) {
+                if (lowerArea.contains(entry.getKey()) || entry.getKey().contains(lowerArea)) {
+                    centerLat = entry.getValue()[0];
+                    centerLng = entry.getValue()[1];
+                    break;
                 }
             }
-            if (centerLat == null || centerLng == null) {
-                throw new IllegalArgumentException("Could not find coordinates for '" + resolvedArea + "'. Try a nearby Hyderabad area name.");
-            }
+        }
+
+        // 2. If still unresolved and Google Places key is set, geocode via Places Text Search
+        if ((centerLat == null || centerLng == null) && googlePlacesApiKey != null && !googlePlacesApiKey.isBlank()) {
+            try {
+                Map<String, Object> textBody = Map.of(
+                        "textQuery", resolvedArea + ", Hyderabad, India",
+                        "maxResultCount", 1
+                );
+                HttpRequest textReq = HttpRequest.newBuilder()
+                        .uri(URI.create("https://places.googleapis.com/v1/places:searchText"))
+                        .timeout(Duration.ofSeconds(15))
+                        .header("Content-Type", "application/json")
+                        .header("X-Goog-Api-Key", googlePlacesApiKey.trim())
+                        .header("X-Goog-FieldMask", "places.location")
+                        .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(textBody)))
+                        .build();
+                HttpResponse<String> textRes = client.send(textReq, HttpResponse.BodyHandlers.ofString());
+                if (textRes.statusCode() >= 200 && textRes.statusCode() < 300) {
+                    JsonNode placesNode = mapper.readTree(textRes.body()).path("places");
+                    if (placesNode.isArray() && placesNode.size() > 0) {
+                        centerLat = placesNode.get(0).path("location").path("latitude").asDouble();
+                        centerLng = placesNode.get(0).path("location").path("longitude").asDouble();
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // 3. Fallback: OpenStreetMap Nominatim
+        if (centerLat == null || centerLng == null) {
+            try {
+                String query = resolvedArea.toLowerCase().contains("hyderabad")
+                        ? resolvedArea
+                        : resolvedArea + ", Hyderabad, India";
+                HttpRequest geoReq = HttpRequest.newBuilder()
+                        .uri(URI.create("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="
+                                + java.net.URLEncoder.encode(query, java.nio.charset.StandardCharsets.UTF_8)))
+                        .timeout(Duration.ofSeconds(10))
+                        .header("User-Agent", "FoodFind-Admin/1.0")
+                        .GET()
+                        .build();
+                HttpResponse<String> geoRes = client.send(geoReq, HttpResponse.BodyHandlers.ofString());
+                if (geoRes.statusCode() >= 200 && geoRes.statusCode() < 300) {
+                    JsonNode arr = mapper.readTree(geoRes.body());
+                    if (arr.isArray() && arr.size() > 0) {
+                        centerLat = arr.get(0).path("lat").asDouble();
+                        centerLng = arr.get(0).path("lon").asDouble();
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (centerLat == null || centerLng == null) {
+            throw new IllegalArgumentException("Could not find coordinates for '" + resolvedArea + "'. Enter a Hyderabad area (e.g. Gowlidoddi) or paste 'lat, lng' directly.");
         }
 
         List<Map<String, Object>> discovered = new ArrayList<>();
